@@ -1,0 +1,12 @@
+# Python venv (esptool)
+.venv/
+
+# Factory flash dump: vendor firmware, 8 MB binary, kept locally only
+backup/*.bin
+
+# ESP-IDF build outputs
+firmware/build/
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/dependencies.lock
