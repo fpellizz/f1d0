@@ -22,8 +22,24 @@
 /* On-board WS2812 RGB LED */
 #define PIN_RGB_LED         8   /* strapping pin */
 
+/* On-board BOOT button, active low; used as user input after boot */
+#define PIN_BOOT_BTN        9   /* strapping pin */
+
 /*
- * Reserved: 9 (BOOT), 12/13 (USB D-/D+).
- * Candidates for radar UART/OUT and I2S audio: 0, 1, 2, 3, 10, 11, 18, 19, 20, 23
- * (TODO: confermare which ones are broken out on the headers).
+ * Headers (silkscreen, checked from photo 2026-12-04):
+ *   top:    5 4 3 2 1 0 3V3 GND 5V
+ *   bottom: 9 18 19 20 23 12 13 RXD TXD
+ * Reserved: 9 (BOOT), 12/13 (USB D-/D+), RXD/TXD (UART0 console, GPIO17/16).
+ * Spare: 3.
  */
+
+/* HLK-LD2410C 24 GHz radar: VCC to 5V, logic 3.3 V, UART 256000 8N1 */
+#define PIN_RADAR_RX        2   /* ESP RX  <- radar TX */
+#define PIN_RADAR_TX        1   /* ESP TX  -> radar RX */
+#define PIN_RADAR_OUT       0   /* presence output, high = target */
+
+/* I2S audio (amp + mic, full duplex on the single I2S controller) - not wired yet */
+#define PIN_I2S_BCLK        18
+#define PIN_I2S_WS          19
+#define PIN_I2S_DOUT        20  /* to amplifier */
+#define PIN_I2S_DIN         23  /* from microphone */
