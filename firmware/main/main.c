@@ -1,9 +1,13 @@
 /*
  * F1d0 - desktop buddy firmware for Waveshare ESP32-C6-LCD-1.47.
- * Display + animated face + RGB LED. Mood follows the HLK-LD2410C presence radar
- * when fitted, otherwise the on-board BOOT button.
+ * Display + animated face + RGB LED + Wi-Fi (clock, weather, web page) + BLE phone presence.
+ * Optional HLK-LD2410C presence radar (F1D0_HAS_RADAR).
  */
 
+#include <time.h>
+
+#include "app.h"
+#include "ble_presence.h"
 #include "button.h"
 #include "display.h"
 #include "esp_heap_caps.h"
@@ -14,46 +18,86 @@
 #include "face.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "info.h"
+#include "rainbow.h"
+#include "phone_wifi.h"
 #include "led.h"
+#include "net.h"
 #include "radar.h"
+#include "settings.h"
+#include "weather.h"
+#include "web.h"
 
 static const char *TAG = "f1d0";
 
-#define TEST_CARD_MS    4000
+#define TEST_CARD_MS    3000
 #define MOOD_DEMO_MS    5000
-#define LED_DIM_SHIFT   4       /* LED = mood colour / 16 */
+#define LED_MAX         24      /* LED level at 100 % display brightness (it is very bright) */
+#define LED_NIGHT       10      /* peak level of the sleep "breathing" */
+#define LED_SETUP_RGB   0x29B6F6
 
 #define F1D0_MOOD_DEMO  0       /* 1 = cycle all moods instead of the behaviour loop */
 #define F1D0_HAS_RADAR  0       /* 1 = HLK-LD2410C wired (see docs/schema-radar.png) */
 
 /* Behaviour */
 #define LOOP_MS         100
-#if F1D0_HAS_RADAR
-#define AWAY_MS         20000   /* no presence for this long -> sleepy + dim */
-#else
-#define AWAY_MS         300000  /* no button press for this long -> sleepy + dim */
-#endif
+#define AWAY_MS         300000  /* no presence (button / phone / radar) for this long -> asleep */
+#define NIGHT_WAKE_MS   60000   /* at night a button press keeps it awake this long */
 #define SURPRISE_MS     1200    /* on wake-up: surprised ... */
 #define GREET_MS        3500    /* ... then happy until this time */
-#define PET_MS          3000    /* button press while awake -> love */
+#define PET_MS          3000    /* short press while awake -> love */
+#define RAINBOW_MS      3500    /* ... then a rainbow */
 #define CLOSE_CM        45      /* radar: closer than this -> love */
 #define FIDGET_MIN_MS   15000   /* idle: random short mood every 15..40 s */
 #define FIDGET_MAX_MS   40000
 #define FIDGET_LEN_MS   2500
-#define BRIGHT_AWAKE    80
+#define INFO_EVERY_MS   60000   /* idle: glance at the clock/weather screen ... */
+#define INFO_LEN_MS     5000    /* ... for this long */
+#define INFO_LONG_MS    8000    /* long press / web request */
+#define SETUP_EVERY_MS  20000   /* setup AP on: show the Wi-Fi hints more often */
 #define BRIGHT_ASLEEP   8
 
-static face_mood_t s_current = FACE_MOOD_COUNT;   /* nothing applied yet */
+/* ---- state shared with other tasks (web server) ---- */
+
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static face_mood_t s_manual = FACE_MOOD_COUNT;    /* COUNT = auto */
+static int64_t s_manual_until_us;                 /* 0 = no expiry */
+static int64_t s_info_until_us;
+static app_status_t s_status = {.mood = FACE_MOOD_COUNT};
+
+void app_set_manual_mood(face_mood_t mood, uint32_t ms)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_manual = mood;
+    s_manual_until_us = (mood != FACE_MOOD_COUNT && ms) ? esp_timer_get_time() + ms * 1000LL : 0;
+    portEXIT_CRITICAL(&s_lock);
+    ESP_LOGI(TAG, "manual mood: %s", mood == FACE_MOOD_COUNT ? "auto" : face_mood_name(mood));
+}
+
+void app_show_info(uint32_t ms)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_info_until_us = esp_timer_get_time() + ms * 1000LL;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void app_get_status(app_status_t *out)
+{
+    portENTER_CRITICAL(&s_lock);
+    *out = s_status;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+/* ---- outputs ---- */
 
 static void apply_mood(face_mood_t mood)
 {
-    if (mood == s_current) {
+    if (mood == s_status.mood) {
         return;
     }
-    s_current = mood;
-    const uint32_t c = face_mood_color(mood);
-    led_set_rgb(((c >> 16) & 0xFF) >> LED_DIM_SHIFT, ((c >> 8) & 0xFF) >> LED_DIM_SHIFT,
-                (c & 0xFF) >> LED_DIM_SHIFT);
+    portENTER_CRITICAL(&s_lock);
+    s_status.mood = mood;
+    portEXIT_CRITICAL(&s_lock);
     if (lvgl_port_lock(0)) {
         face_set_mood(mood);
         lvgl_port_unlock();
@@ -61,6 +105,46 @@ static void apply_mood(face_mood_t mood)
     ESP_LOGI(TAG, "mood=%s free_heap=%u min_free=%u", face_mood_name(mood),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT));
+}
+
+static void apply_info(bool show, bool refresh)
+{
+    static bool shown;
+    if (show == shown && !(show && refresh)) {
+        return;
+    }
+    if (lvgl_port_lock(0)) {
+        if (show != shown) {
+            face_set_visible(!show);
+            info_set_visible(show);
+            shown = show;
+        } else {
+            info_update();
+        }
+        lvgl_port_unlock();
+    }
+    portENTER_CRITICAL(&s_lock);
+    s_status.info_shown = shown;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+static void apply_rainbow(bool show)
+{
+    static bool shown;
+    if (show != shown && lvgl_port_lock(0)) {
+        rainbow_set_visible(show);
+        shown = show;
+        lvgl_port_unlock();
+    }
+}
+
+static void apply_brightness(uint8_t level)
+{
+    static int last = -1;
+    if (level != last) {
+        display_set_brightness(level);
+        last = level;
+    }
 }
 
 static uint32_t now_ms(void)
@@ -73,27 +157,81 @@ static uint32_t rand_range(uint32_t lo, uint32_t hi)
     return lo + esp_random() % (hi - lo + 1);
 }
 
+static bool in_night(const settings_t *cfg)
+{
+    net_status_t net;
+    net_get(&net);
+    if (!net.time_synced || cfg->night_from == cfg->night_to) {
+        return false;
+    }
+    const time_t now = time(NULL);
+    struct tm t;
+    localtime_r(&now, &t);
+    const int h = t.tm_hour;
+    return cfg->night_from < cfg->night_to ? (h >= cfg->night_from && h < cfg->night_to)
+                                           : (h >= cfg->night_from || h < cfg->night_to);
+}
+
+/** Random idle mood, biased by the weather. */
+static face_mood_t pick_fidget(void)
+{
+    face_mood_t pool[8] = {FACE_MOOD_HAPPY, FACE_MOOD_WINK, FACE_MOOD_SUSPICIOUS, FACE_MOOD_SURPRISED};
+    int n = 4;
+    weather_t w;
+    weather_get(&w);
+    if (w.valid) {
+        switch (w.kind) {
+        case WEATHER_CLEAR:
+            pool[n++] = FACE_MOOD_HAPPY;
+            pool[n++] = FACE_MOOD_HAPPY;
+            break;
+        case WEATHER_RAIN:
+        case WEATHER_STORM:
+            pool[n++] = FACE_MOOD_SAD;
+            pool[n++] = FACE_MOOD_SAD;
+            break;
+        case WEATHER_SNOW:
+            pool[n++] = FACE_MOOD_SURPRISED;
+            pool[n++] = FACE_MOOD_LOVE;
+            break;
+        case WEATHER_FOG:
+            pool[n++] = FACE_MOOD_SLEEPY;
+            break;
+        default:
+            break;
+        }
+    }
+    return pool[esp_random() % n];
+}
+
 /*
  * Mood selection, highest priority first:
- *   away > AWAY_MS              sleepy, backlight dimmed
- *   wake-up (presence/button)   surprised, then happy (greeting)
- *   button press while awake    love for PET_MS ("petting")
- *   radar: very close           love
- *   idle fidget                 short random mood now and then
- *   otherwise                   idle
+ *   manual mood from the web page
+ *   asleep (no presence for AWAY_MS, or night)   sleepy, backlight dimmed
+ *   wake-up / phone arrives                      surprised, then happy
+ *   short press while awake                      love for PET_MS ("petting"), then a rainbow
+ *   radar: very close                            love
+ *   idle fidget                                  short random mood, biased by the weather
+ *   otherwise                                    idle
+ * The info screen (clock, weather) replaces the face on long press, on request, and now and then.
  */
 static void behaviour_loop(void)
 {
-    static const face_mood_t fidgets[] = {FACE_MOOD_HAPPY, FACE_MOOD_WINK, FACE_MOOD_SUSPICIOUS,
-                                          FACE_MOOD_SURPRISED};
     bool asleep = false;
     uint32_t last_seen = now_ms();
+    uint32_t last_button = 0;
     uint32_t greet_start = 0;
     bool greeting = false;
     uint32_t pet_until = 0;
+    bool petting = false;
+    uint32_t rainbow_until = 0;
     uint32_t next_fidget = last_seen + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
     uint32_t fidget_until = 0;
     face_mood_t fidget = FACE_MOOD_IDLE;
+    uint32_t next_info = last_seen + 10000;
+    uint32_t last_info_refresh = 0;
+    bool phone_was_near = false;
+    weather_kind_t last_weather = WEATHER_UNKNOWN;
 #if F1D0_HAS_RADAR
     bool last_uart_ok = false;
 #endif
@@ -102,10 +240,31 @@ static void behaviour_loop(void)
 
     while (true) {
         const uint32_t now = now_ms();
-        const bool pressed = button_take_press();
-        bool present = pressed;
-        bool close = false;
+        const int64_t now_us = esp_timer_get_time();
+        settings_t cfg;
+        settings_get(&cfg);
+        net_status_t net;
+        net_get(&net);
+        const bool night = in_night(&cfg);
 
+        /* inputs */
+        const button_event_t btn = button_take_event();
+        if (btn != BUTTON_NONE) {
+            ESP_LOGI(TAG, "button %s%s", btn == BUTTON_LONG ? "long" : "short", asleep ? " (wake-up)" : "");
+            last_button = now;
+        }
+        ble_presence_t ble;
+        ble_presence_get(&ble);
+        phone_wifi_t wp;
+        phone_wifi_get(&wp);
+        const bool phone_near = ble.near || wp.near;     /* Bluetooth or home Wi-Fi */
+        const bool phone_arrived = phone_near && !phone_was_near;
+        if (phone_near != phone_was_near) {
+            ESP_LOGI(TAG, "phone %s (ble %d, wifi %d)", phone_near ? "near" : "gone", ble.near, wp.near);
+            phone_was_near = phone_near;
+        }
+        bool present = btn != BUTTON_NONE || phone_near;
+        bool close = false;
 #if F1D0_HAS_RADAR
         radar_data_t d;
         bool uart_ok = false;
@@ -116,10 +275,12 @@ static void behaviour_loop(void)
             last_uart_ok = uart_ok;
         }
 #endif
-
-        if (pressed) {
-            ESP_LOGI(TAG, "button press%s", asleep ? " (wake-up)" : "");
+        /* at night only the button counts */
+        if (night && btn == BUTTON_NONE) {
+            present = false;
         }
+
+        /* sleep / wake */
         if (present) {
             last_seen = now;
             if (asleep) {
@@ -127,20 +288,54 @@ static void behaviour_loop(void)
                 greeting = true;
                 greet_start = now;
                 next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
-                display_set_brightness(BRIGHT_AWAKE);
-            } else if (pressed && !greeting) {
+            } else if (btn == BUTTON_SHORT && !greeting) {
                 pet_until = now + PET_MS;
+                petting = true;
+                rainbow_until = 0;
+            } else if (phone_arrived && !greeting) {
+                greeting = true;
+                greet_start = now - SURPRISE_MS;   /* already awake: just the happy part */
             }
-        } else if (!asleep && now - last_seen > AWAY_MS) {
+        } else if (!asleep && (now - last_seen > AWAY_MS || (night && now - last_button > NIGHT_WAKE_MS))) {
+            ESP_LOGI(TAG, "falling asleep (%s)", night ? "night" : "nobody around");
             asleep = true;
             greeting = false;
             pet_until = 0;
+            petting = false;
+            rainbow_until = 0;
             fidget_until = 0;
-            display_set_brightness(BRIGHT_ASLEEP);
         }
 
+        /* manual override from the web page */
+        portENTER_CRITICAL(&s_lock);
+        if (s_manual != FACE_MOOD_COUNT && s_manual_until_us && now_us > s_manual_until_us) {
+            s_manual = FACE_MOOD_COUNT;
+        }
+        const face_mood_t manual = s_manual;
+        if (btn == BUTTON_LONG) {
+            s_info_until_us = now_us + INFO_LONG_MS * 1000LL;
+        }
+        const bool info_requested = now_us < s_info_until_us;
+        portEXIT_CRITICAL(&s_lock);
+
+        /* weather turned bad/good: react once */
+        weather_t w;
+        weather_get(&w);
+        if (w.valid && w.kind != last_weather) {
+            if (last_weather != WEATHER_UNKNOWN && !asleep) {
+                fidget = (w.kind == WEATHER_RAIN || w.kind == WEATHER_STORM) ? FACE_MOOD_SAD
+                         : w.kind == WEATHER_CLEAR                           ? FACE_MOOD_HAPPY
+                                                                             : FACE_MOOD_SURPRISED;
+                fidget_until = now + FIDGET_LEN_MS;
+            }
+            last_weather = w.kind;
+        }
+
+        /* mood */
         face_mood_t mood;
-        if (asleep) {
+        if (manual != FACE_MOOD_COUNT) {
+            mood = manual;
+        } else if (asleep) {
             mood = FACE_MOOD_SLEEPY;
         } else if (greeting && now - greet_start < SURPRISE_MS) {
             mood = FACE_MOOD_SURPRISED;
@@ -152,7 +347,7 @@ static void behaviour_loop(void)
         } else {
             greeting = false;
             if ((int32_t)(now - next_fidget) >= 0) {
-                fidget = fidgets[esp_random() % (sizeof(fidgets) / sizeof(fidgets[0]))];
+                fidget = pick_fidget();
                 fidget_until = now + FIDGET_LEN_MS;
                 next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
             }
@@ -160,8 +355,60 @@ static void behaviour_loop(void)
         }
         apply_mood(mood);
 
+        /* info screen */
+        bool show_info = info_requested;
+        /* the setup AP credentials are always shown: they are needed to reach the page */
+        if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) &&
+            (int32_t)(now - next_info) >= 0) {
+            app_show_info(INFO_LEN_MS);
+            next_info = now + (net.ap_on ? SETUP_EVERY_MS : INFO_EVERY_MS);
+        }
+        const bool refresh = now - last_info_refresh >= 1000;
+        if (refresh) {
+            last_info_refresh = now;
+        }
+        apply_info(show_info, refresh);
+
+        /* petting over: rainbow */
+        if (petting && (int32_t)(now - pet_until) >= 0) {
+            petting = false;
+            rainbow_until = now + RAINBOW_MS;
+        }
+        const bool rainbow_on = !asleep && manual == FACE_MOOD_COUNT && (int32_t)(rainbow_until - now) > 0;
+        apply_rainbow(rainbow_on);
+
+        /* backlight */
+        const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info;
+        apply_brightness(dim ? BRIGHT_ASLEEP : cfg.brightness);
+
+        /* LED under the display: mirrors what the screen shows */
+        const uint8_t led_level = (uint8_t)(cfg.brightness * LED_MAX / 100);
+        if (!cfg.led_on) {
+            led_set(LED_OFF, 0, 0);
+        } else if (net.ap_on) {
+            led_set(LED_BLINK, LED_SETUP_RGB, LED_MAX);                 /* waiting to be configured */
+        } else if (show_info) {
+            led_set(LED_SOLID, w.valid ? weather_kind_color(w.kind) : face_mood_color(mood), led_level);
+        } else if (rainbow_on) {
+            led_set(LED_RAINBOW, 0, led_level);
+        } else if (dim) {
+            led_set(cfg.led_night ? LED_BREATHE : LED_OFF, face_mood_color(FACE_MOOD_SLEEPY), LED_NIGHT);
+        } else {
+            led_set(LED_SOLID, face_mood_color(mood), led_level);
+        }
+
+        portENTER_CRITICAL(&s_lock);
+        s_status.asleep = asleep;
+        s_status.manual = manual != FACE_MOOD_COUNT;
+        portEXIT_CRITICAL(&s_lock);
+
         vTaskDelay(pdMS_TO_TICKS(LOOP_MS));
     }
+}
+
+static void on_wifi_connected(void)
+{
+    weather_refresh();
 }
 
 /*
@@ -202,6 +449,7 @@ static void show_test_card(lv_obj_t *scr)
     lv_obj_align(corner, LV_ALIGN_TOP_RIGHT, -6, 8);
 }
 
+
 void app_main(void)
 {
     ESP_ERROR_CHECK(led_init());
@@ -209,11 +457,6 @@ void app_main(void)
 
     lv_display_t *disp = NULL;
     ESP_ERROR_CHECK(display_init(&disp));
-    ESP_ERROR_CHECK(button_init());
-#if F1D0_HAS_RADAR
-    ESP_ERROR_CHECK(radar_init());
-#endif
-
     if (lvgl_port_lock(0)) {
         show_test_card(lv_display_get_screen_active(disp));
         lvgl_port_unlock();
@@ -221,17 +464,51 @@ void app_main(void)
     /* Let LVGL push the first full frame before lighting up uninitialised GRAM */
     vTaskDelay(pdMS_TO_TICKS(100));
     display_set_brightness(80);
+
+    ESP_ERROR_CHECK(settings_init());
+    ESP_ERROR_CHECK(button_init());
+#if F1D0_HAS_RADAR
+    ESP_ERROR_CHECK(radar_init());
+#endif
+    /* Connectivity is best effort: the buddy still works offline */
+    settings_t cfg;
+    settings_get(&cfg);
+    if (weather_start() == ESP_OK && cfg.has_location) {
+        weather_set_location(cfg.lat, cfg.lon);
+    }
+    if (net_start(on_wifi_connected) != ESP_OK) {
+        ESP_LOGE(TAG, "Wi-Fi unavailable");
+    } else {
+        if (web_start() != ESP_OK) {
+            ESP_LOGE(TAG, "web server unavailable");
+        }
+        if (phone_wifi_start() != ESP_OK) {
+            ESP_LOGE(TAG, "Wi-Fi phone presence unavailable");
+        }
+    }
+    /* BLE is not needed while only the setup AP runs, and it would compete for the radio */
+    net_status_t net;
+    net_get(&net);
+    if (net.state == NET_SETUP) {
+        ESP_LOGI(TAG, "setup mode: BLE off");
+    } else if (ble_presence_init() != ESP_OK) {
+        ESP_LOGE(TAG, "BLE unavailable");
+    }
+    ESP_LOGI(TAG, "services up, free_heap=%u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
+
     vTaskDelay(pdMS_TO_TICKS(TEST_CARD_MS));
 
     if (lvgl_port_lock(0)) {
         lv_obj_t *scr = lv_display_get_screen_active(disp);
         lv_obj_clean(scr);
         face_create(scr);
+        rainbow_create(scr);    /* above the face, below the info screen */
+        info_create(scr);
         lvgl_port_unlock();
     }
 
 #if F1D0_MOOD_DEMO
-    /* Demo: cycle all moods, radar ignored */
+    /* Demo: cycle all moods, sensors ignored */
     face_mood_t mood = FACE_MOOD_IDLE;
     while (true) {
         apply_mood(mood);

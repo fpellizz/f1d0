@@ -58,36 +58,38 @@ typedef struct {
     bool hearts;            /* replace eyes with heart sprites */
 } mood_style_t;
 
+#define FACE_PURPLE 0xB15CFF   /* main expression colour; only the heart eyes differ */
+
 static const mood_style_t s_styles[FACE_MOOD_COUNT] = {
     [FACE_MOOD_IDLE] = {
-        .w = 56, .h = {80, 80}, .radius = 18, .y = -6, .color = 0x2EE6D6,
+        .w = 56, .h = {80, 80}, .radius = 18, .y = -6, .color = FACE_PURPLE,
         .blink = true, .look = true,
     },
     [FACE_MOOD_HAPPY] = {
-        .w = 64, .h = {26, 26}, .radius = 13, .y = -22, .color = 0xFFD23F,
+        .w = 64, .h = {26, 26}, .radius = 13, .y = -22, .color = FACE_PURPLE,
         .mouth = MOUTH_SMILE, .blink = true, .look = true,
     },
     [FACE_MOOD_SURPRISED] = {
-        .w = 72, .h = {72, 72}, .radius = LV_RADIUS_CIRCLE, .y = -14, .color = 0xFFFFFF,
+        .w = 72, .h = {72, 72}, .radius = LV_RADIUS_CIRCLE, .y = -14, .color = FACE_PURPLE,
         .mouth = MOUTH_O,
     },
     [FACE_MOOD_SLEEPY] = {
-        .w = 60, .h = {8, 8}, .radius = 4, .y = 12, .color = 0x3A7BD5,
+        .w = 60, .h = {8, 8}, .radius = 4, .y = 12, .color = FACE_PURPLE,
     },
     [FACE_MOOD_ANGRY] = {
-        .w = 60, .h = {64, 64}, .radius = 14, .y = -2, .color = 0xFF4D3A,
+        .w = 60, .h = {64, 64}, .radius = 14, .y = -2, .color = FACE_PURPLE,
         .lid_angle = 22, .lid_drop = {28, 28}, .blink = true,
     },
     [FACE_MOOD_SAD] = {
-        .w = 54, .h = {62, 62}, .radius = 18, .y = -4, .color = 0x5B8DEF,
+        .w = 54, .h = {62, 62}, .radius = 18, .y = -4, .color = FACE_PURPLE,
         .mouth = MOUTH_FROWN, .lid_angle = -20, .lid_drop = {24, 24}, .blink = true,
     },
     [FACE_MOOD_WINK] = {
-        .w = 58, .h = {72, 8}, .radius = 18, .y = -10, .color = 0x2EE6D6,
+        .w = 58, .h = {72, 8}, .radius = 18, .y = -10, .color = FACE_PURPLE,
         .mouth = MOUTH_SMILE,
     },
     [FACE_MOOD_SUSPICIOUS] = {
-        .w = 62, .h = {64, 64}, .radius = 14, .y = -4, .color = 0x9BE15D,
+        .w = 62, .h = {64, 64}, .radius = 14, .y = -4, .color = FACE_PURPLE,
         .lid_drop = {38, 16}, .blink = true, .look = true,
     },
     [FACE_MOOD_LOVE] = {
@@ -410,4 +412,16 @@ const char *face_mood_name(face_mood_t mood)
 uint32_t face_mood_color(face_mood_t mood)
 {
     return mood < FACE_MOOD_COUNT ? s_styles[mood].color : 0;
+}
+
+void face_set_visible(bool visible)
+{
+    if (!s_face) {
+        return;
+    }
+    if (visible) {
+        lv_obj_remove_flag(s_face, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s_face, LV_OBJ_FLAG_HIDDEN);
+    }
 }
