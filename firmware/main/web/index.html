@@ -24,11 +24,23 @@ input,select{width:100%;padding:9px;border-radius:8px;border:1px solid #333743;b
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.kv span:nth-child(odd){color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:8px;display:none}
 small{color:var(--mut)}
+.need{display:grid;grid-template-columns:90px 1fr 36px;gap:8px;align-items:center;margin:6px 0}
+.bar{height:10px;border-radius:5px;background:#2a2d35;overflow:hidden}.bar>i{display:block;height:100%;border-radius:5px;transition:width .6s}
+#diary{list-style:none;margin:8px 0 0;padding:0;max-height:240px;overflow:auto}#diary li{padding:5px 0;border-top:1px solid #262930}#diary time{color:var(--mut);font-size:12px;margin-right:8px}
 </style>
 </head>
 <body>
 <main>
 <h1>F1d0</h1>
+
+<section>
+<h2>Come sta</h2>
+<div id="needs"></div>
+<small id="petinfo"></small>
+<div class="row" style="margin-top:10px"><button class="pri" onclick="act('pet')">Accarezza</button><button class="pri" onclick="act('play')">Gioca</button></div>
+<h3>Diario</h3>
+<ul id="diary"></ul>
+</section>
 
 <section>
 <h2>Stato</h2>
@@ -118,6 +130,9 @@ async function post(url,body){
 const enc=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 async function save(o){const r=await post('/api/config',enc(o));if(r){toast(r.restart?'Salvato, riavvio…':'Salvato');refresh()}}
 function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(refresh)}
+function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(a=='pet'?'Carezza!':'Si gioca!');setTimeout(()=>{refresh();diary()},800)}})}
+const NEEDS=[['energy','Energia','#ffd54f'],['affection','Affetto','#ff6fa8'],['fun','Divertimento','#4fc3f7']];
+async function diary(){try{const r=await fetch('/api/diary');const d=await r.json();$('diary').innerHTML=d.map(x=>'<li><time>'+(x.t?new Date(x.t*1000).toLocaleString('it-IT',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'—')+'</time>'+x.e.replace(/</g,'&lt;')+'</li>').join('')||'<li><small>Ancora niente da raccontare.</small></li>'}catch(e){}}
 function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(a=='this'?'Telefono registrato':'Fatto');refresh()})}
 function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(a=='pair'?'Accoppiamento aperto per 2 minuti':'Fatto');refresh()})}
 function wifi(){
@@ -160,6 +175,8 @@ async function refresh(){
     ['Wi-Fi',ns+(s.cfg.ssid?' «'+esc(s.cfg.ssid)+'»':'')+(s.net.ip?' — '+s.net.ip+' ('+s.net.rssi+' dBm)':'')+(s.net.why?' — '+esc(s.net.why)+' ('+s.net.reason+')':'')+(s.net.ap?' — AP di setup attivo':'')],
     ['Memoria',(s.heap/1024).toFixed(0)+' KB liberi, acceso da '+Math.floor(s.uptime_s/60)+' min'],
   ]);
+  if(s.pet){$('needs').innerHTML=NEEDS.map(([k,l,c])=>'<div class="need"><span>'+l+'</span><div class="bar"><i style="width:'+s.pet[k]+'%;background:'+c+'"></i></div><span>'+s.pet[k]+'</span></div>').join('');
+    $('petinfo').textContent=(s.pet.napping?'Sta facendo un pisolino. ':s.asleep?'Dorme. ':'')+(s.pet.age_d?'Ha '+s.pet.age_d+(s.pet.age_d==1?' giorno.':' giorni.'):'È nato da poco.')}
   kv($('wpst'),[
     ['Telefono',s.wphone.set?(s.wphone.ip||'registrato'):'nessuno'],
     ['In casa',s.wphone.set?(s.wphone.near?'sì':'no'):'—'],
@@ -179,7 +196,7 @@ async function refresh(){
   }
 }
 MOODS.forEach(m=>{const b=document.createElement('button');b.textContent=m;b.dataset.m=m;b.onclick=()=>mood(m);$('moods').appendChild(b)});
-refresh();setInterval(refresh,3000);
+refresh();setInterval(refresh,3000);diary();setInterval(diary,15000);
 </script>
 </body>
 </html>

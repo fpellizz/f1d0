@@ -5,13 +5,16 @@
 #include "esp_attr.h"
 #include "esp_check.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
 
 static const char *TAG = "button";
 
 #define DEBOUNCE_US (30 * 1000)
 
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static volatile button_event_t s_event;
 static volatile int64_t s_down_us;      /* 0 = not pressed */
+static volatile int64_t s_short_us;     /* release time of a short press waiting for a second one */
 
 static void IRAM_ATTR on_edge(void *arg)
 {
@@ -24,11 +27,19 @@ static void IRAM_ATTR on_edge(void *arg)
     } else if (s_down_us != 0) {
         const int64_t held = now - s_down_us;
         s_down_us = 0;
+        portENTER_CRITICAL_ISR(&s_lock);
         if (held >= BUTTON_LONG_MS * 1000LL) {
             s_event = BUTTON_LONG;
+            s_short_us = 0;
         } else if (held >= DEBOUNCE_US) {
-            s_event = BUTTON_SHORT;
+            if (s_short_us != 0 && now - s_short_us <= BUTTON_DOUBLE_MS * 1000LL) {
+                s_event = BUTTON_DOUBLE;
+                s_short_us = 0;
+            } else {
+                s_short_us = now;   /* becomes BUTTON_SHORT unless a second press follows */
+            }
         }
+        portEXIT_CRITICAL_ISR(&s_lock);
     }
 }
 
@@ -49,7 +60,14 @@ esp_err_t button_init(void)
 
 button_event_t button_take_event(void)
 {
-    const button_event_t e = s_event;
+    const int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_lock);
+    button_event_t e = s_event;
     s_event = BUTTON_NONE;
+    if (e == BUTTON_NONE && s_short_us != 0 && now - s_short_us > BUTTON_DOUBLE_MS * 1000LL) {
+        e = BUTTON_SHORT;
+        s_short_us = 0;
+    }
+    portEXIT_CRITICAL(&s_lock);
     return e;
 }

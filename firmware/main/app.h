@@ -20,3 +20,6 @@ void app_set_manual_mood(face_mood_t mood, uint32_t ms);
 void app_show_info(uint32_t ms);
 
 void app_get_status(app_status_t *out);
+
+/** Act as if the button was used (BUTTON_SHORT = pet, BUTTON_DOUBLE = play), e.g. from the web page. */
+void app_poke(int button_event);
