@@ -1,0 +1,409 @@
+#include "web.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include "app.h"
+#include "ble_presence.h"
+#include "esp_check.h"
+#include "esp_heap_caps.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lwip/sockets.h"
+#include "net.h"
+#include "phone_wifi.h"
+#include "settings.h"
+#include "weather.h"
+
+static const char *TAG = "web";
+
+extern const char index_html_start[] asm("_binary_index_html_start");
+extern const char index_html_end[] asm("_binary_index_html_end");
+
+/* All handlers run in the single httpd task: static buffers are safe */
+static char s_body[640];
+static char s_json[1280];
+
+/* ---- helpers ---- */
+
+static void url_decode(char *s)
+{
+    char *o = s;
+    for (; *s; s++) {
+        if (*s == '+') {
+            *o++ = ' ';
+        } else if (*s == '%' && isxdigit((unsigned char)s[1]) && isxdigit((unsigned char)s[2])) {
+            const char hex[3] = {s[1], s[2], 0};
+            *o++ = (char)strtol(hex, NULL, 16);
+            s += 2;
+        } else {
+            *o++ = *s;
+        }
+    }
+    *o = '\0';
+}
+
+/** Form field from s_body, URL-decoded. False if absent. */
+static bool field(const char *key, char *out, size_t size)
+{
+    if (httpd_query_key_value(s_body, key, out, size) != ESP_OK) {
+        return false;
+    }
+    url_decode(out);
+    return true;
+}
+
+/** JSON string literal (with quotes) into out. */
+static void json_str(char *out, size_t size, const char *in)
+{
+    size_t n = 0;
+    if (size < 3) {
+        return;
+    }
+    out[n++] = '"';
+    for (; *in && n + 7 < size; in++) {
+        const unsigned char c = (unsigned char)*in;
+        if (c == '"' || c == '\\') {
+            out[n++] = '\\';
+            out[n++] = (char)c;
+        } else if (c < 0x20) {
+            n += snprintf(out + n, size - n, "\\u%04x", c);
+        } else {
+            out[n++] = (char)c;
+        }
+    }
+    out[n++] = '"';
+    out[n] = '\0';
+}
+
+/**
+ * Mutating requests must carry "X-F1d0: 1": a cross-site form or fetch cannot add a custom
+ * header without a CORS preflight, which this server never grants (basic CSRF guard).
+ */
+static esp_err_t read_post(httpd_req_t *req)
+{
+    char hdr[4];
+    if (httpd_req_get_hdr_value_str(req, "X-F1d0", hdr, sizeof(hdr)) != ESP_OK || strcmp(hdr, "1") != 0) {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "missing X-F1d0 header");
+        return ESP_FAIL;
+    }
+    if (req->content_len >= sizeof(s_body)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "body too long");
+        return ESP_FAIL;
+    }
+    int got = 0;
+    while (got < (int)req->content_len) {
+        const int r = httpd_req_recv(req, s_body + got, req->content_len - got);
+        if (r <= 0) {
+            if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+                continue;
+            }
+            return ESP_FAIL;
+        }
+        got += r;
+    }
+    s_body[got] = '\0';
+    return ESP_OK;
+}
+
+static esp_err_t send_ok(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+
+static void restart_task(void *arg)
+{
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(1500));
+    esp_restart();
+}
+
+/* ---- handlers ---- */
+
+static esp_err_t index_get(httpd_req_t *req)
+{
+    ESP_LOGI(TAG, "GET /");
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, index_html_start, index_html_end - index_html_start - 1);
+}
+
+static esp_err_t status_get(httpd_req_t *req)
+{
+    settings_t cfg;
+    net_status_t net;
+    weather_t w;
+    ble_presence_t ble;
+    app_status_t app;
+    settings_get(&cfg);
+    net_get(&net);
+    weather_get(&w);
+    ble_presence_get(&ble);
+    phone_wifi_t wp;
+    phone_wifi_get(&wp);
+    app_get_status(&app);
+
+    char ssid[72], place[72], tz[104], time_s[24] = "";
+    json_str(ssid, sizeof(ssid), cfg.ssid);
+    json_str(place, sizeof(place), cfg.place);
+    json_str(tz, sizeof(tz), cfg.tz);
+    if (net.time_synced) {
+        const time_t now = time(NULL);
+        struct tm t;
+        localtime_r(&now, &t);
+        strftime(time_s, sizeof(time_s), "%Y-%m-%d %H:%M:%S", &t);
+    }
+    const int64_t now_us = esp_timer_get_time();
+
+    snprintf(s_json, sizeof(s_json),
+             "{\"mood\":\"%s\",\"asleep\":%s,\"manual\":%s,\"time\":\"%s\","
+             "\"net\":{\"state\":%d,\"ip\":\"%s\",\"rssi\":%d,\"ap\":%s,\"reason\":%u,\"why\":\"%s\"},"
+             "\"weather\":{\"valid\":%s,\"temp\":%.1f,\"code\":%d,\"label\":\"%s\",\"age_s\":%lld},"
+             "\"ble\":{\"near\":%s,\"rssi\":%d,\"bonded\":%u,\"pairing\":%s,\"seen_s\":%lld},"
+             "\"wphone\":{\"set\":%s,\"near\":%s,\"ip\":\"%s\"},"
+             "\"cfg\":{\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
+             "\"heap\":%u,\"uptime_s\":%lld}",
+             face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
+             net.state, net.ip, net.rssi, net.ap_on ? "true" : "false", net.last_reason,
+             net_reason_text(net.last_reason), w.valid ? "true" : "false", w.temp_c,
+             w.code, weather_kind_label(w.kind), w.valid ? (now_us - w.updated_us) / 1000000 : -1LL,
+             ble.near ? "true" : "false", ble.rssi, ble.bonded, ble.pairing ? "true" : "false",
+             ble.last_seen_us ? (now_us - ble.last_seen_us) / 1000000 : -1LL, wp.set ? "true" : "false",
+             wp.near ? "true" : "false", wp.ip, ssid, tz, place,
+             cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
+             cfg.night_to, cfg.info_auto ? "true" : "false",
+             cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+static esp_err_t scan_get(httpd_req_t *req)
+{
+    net_ap_t aps[15];
+    const int n = net_scan(aps, sizeof(aps) / sizeof(aps[0]));
+    if (n < 0) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "scan failed");
+    }
+    size_t len = 0;
+    len += snprintf(s_json + len, sizeof(s_json) - len, "[");
+    for (int i = 0; i < n && len < sizeof(s_json) - 96; i++) {
+        char ssid[72];
+        json_str(ssid, sizeof(ssid), aps[i].ssid);
+        len += snprintf(s_json + len, sizeof(s_json) - len, "%s{\"ssid\":%s,\"rssi\":%d,\"ch\":%u,\"open\":%s}",
+                        i ? "," : "", ssid, aps[i].rssi, aps[i].channel, aps[i].open ? "true" : "false");
+    }
+    snprintf(s_json + len, sizeof(s_json) - len, "]");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+static esp_err_t mood_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad mood request");
+    char name[16], ms_s[12] = "0";
+    if (!field("mood", name, sizeof(name))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "mood?");
+    }
+    field("ms", ms_s, sizeof(ms_s));
+    face_mood_t mood = FACE_MOOD_COUNT;   /* "auto" */
+    for (int m = 0; m < FACE_MOOD_COUNT; m++) {
+        if (strcmp(name, face_mood_name(m)) == 0) {
+            mood = m;
+        }
+    }
+    if (mood == FACE_MOOD_COUNT && strcmp(name, "auto") != 0) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown mood");
+    }
+    app_set_manual_mood(mood, (uint32_t)strtoul(ms_s, NULL, 10));
+    return send_ok(req);
+}
+
+static esp_err_t info_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad info request");
+    app_show_info(8000);
+    return send_ok(req);
+}
+
+static esp_err_t config_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad config request");
+    settings_t c;
+    settings_get(&c);
+    const settings_t old = c;
+    char v[72];
+
+    if (field("ssid", v, sizeof(v))) {
+        strlcpy(c.ssid, v, sizeof(c.ssid));
+    }
+    /* empty password field = keep the stored one, unless "nopass" is set (open network) */
+    if (field("pass", v, sizeof(v)) && v[0]) {
+        strlcpy(c.pass, v, sizeof(c.pass));
+    }
+    if (field("nopass", v, sizeof(v)) && strcmp(v, "1") == 0) {
+        c.pass[0] = '\0';
+    }
+    if (field("tz", v, sizeof(v)) && v[0]) {
+        strlcpy(c.tz, v, sizeof(c.tz));
+    }
+    if (field("place", v, sizeof(v))) {
+        strlcpy(c.place, v, sizeof(c.place));
+    }
+    char lat[24], lon[24];
+    if (field("lat", lat, sizeof(lat)) && field("lon", lon, sizeof(lon))) {
+        if (lat[0] && lon[0]) {
+            const float la = strtof(lat, NULL), lo = strtof(lon, NULL);
+            if (la < -90 || la > 90 || lo < -180 || lo > 180) {
+                return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad coordinates");
+            }
+            c.lat = la;
+            c.lon = lo;
+            c.has_location = true;
+        } else {
+            c.has_location = false;
+        }
+    }
+    if (field("bright", v, sizeof(v))) {
+        const long b = strtol(v, NULL, 10);
+        c.brightness = b < 5 ? 5 : b > 100 ? 100 : (uint8_t)b;
+    }
+    if (field("night_from", v, sizeof(v))) {
+        c.night_from = (uint8_t)(strtoul(v, NULL, 10) % 24);
+    }
+    if (field("night_to", v, sizeof(v))) {
+        c.night_to = (uint8_t)(strtoul(v, NULL, 10) % 24);
+    }
+    if (field("info_auto", v, sizeof(v))) {
+        c.info_auto = v[0] == '1';
+    }
+    if (field("led_on", v, sizeof(v))) {
+        c.led_on = v[0] == '1';
+    }
+    if (field("led_night", v, sizeof(v))) {
+        c.led_night = v[0] == '1';
+    }
+    ESP_RETURN_ON_ERROR(settings_set(&c), TAG, "save");
+
+    if (strcmp(c.tz, old.tz) != 0) {
+        net_apply_tz();
+    }
+    if (c.has_location && (!old.has_location || c.lat != old.lat || c.lon != old.lon)) {
+        weather_set_location(c.lat, c.lon);
+    }
+    const bool restart = strcmp(c.ssid, old.ssid) != 0 || strcmp(c.pass, old.pass) != 0;
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, restart ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true}");
+    if (restart) {
+        ESP_LOGI(TAG, "Wi-Fi settings changed, restarting");
+        xTaskCreate(restart_task, "restart", 2048, NULL, 5, NULL);
+    }
+    return ESP_OK;
+}
+
+static esp_err_t ble_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad ble request");
+    char action[12];
+    if (!field("action", action, sizeof(action))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action?");
+    }
+    esp_err_t err;
+    if (strcmp(action, "pair") == 0) {
+        err = ble_presence_start_pairing(120);
+    } else if (strcmp(action, "forget") == 0) {
+        err = ble_presence_forget_all();
+    } else {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
+    }
+    if (err != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, esp_err_to_name(err));
+    }
+    return send_ok(req);
+}
+
+/* action=this: the device making the request becomes "my phone" (Wi-Fi presence); action=forget */
+static esp_err_t phone_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad phone request");
+    char action[12];
+    if (!field("action", action, sizeof(action))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action?");
+    }
+    if (strcmp(action, "forget") == 0) {
+        phone_wifi_forget();
+        return send_ok(req);
+    }
+    if (strcmp(action, "this") != 0) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
+    }
+    struct sockaddr_storage peer;
+    socklen_t len = sizeof(peer);
+    if (getpeername(httpd_req_to_sockfd(req), (struct sockaddr *)&peer, &len) != 0) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "peer?");
+    }
+    uint32_t ip = 0;
+    if (peer.ss_family == AF_INET) {
+        ip = ((struct sockaddr_in *)&peer)->sin_addr.s_addr;
+    } else if (peer.ss_family == AF_INET6) {
+        memcpy(&ip, &((struct sockaddr_in6 *)&peer)->sin6_addr.s6_addr[12], 4);   /* IPv4-mapped */
+    }
+    const esp_err_t err = ip ? phone_wifi_register(ip) : ESP_ERR_NOT_SUPPORTED;
+    if (err == ESP_ERR_NOT_FOUND || err == ESP_ERR_NOT_SUPPORTED) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "apri la pagina dal telefono, sulla rete di casa");
+    }
+    if (err != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, esp_err_to_name(err));
+    }
+    return send_ok(req);
+}
+
+/* Any unknown URL (captive-portal probes such as /generate_204, /hotspot-detect.html) -> setup page */
+static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t err)
+{
+    (void)err;
+    ESP_LOGI(TAG, "redirect %s", req->uri);
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "http://192.168.4.1/");
+    return httpd_resp_send(req, NULL, 0);
+}
+
+esp_err_t web_start(void)
+{
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.stack_size = 6144;
+    cfg.max_uri_handlers = 10;
+    cfg.max_open_sockets = 4;
+    cfg.lru_purge_enable = true;
+
+    httpd_handle_t srv = NULL;
+    ESP_RETURN_ON_ERROR(httpd_start(&srv, &cfg), TAG, "start");
+
+    static const httpd_uri_t uris[] = {
+        {.uri = "/", .method = HTTP_GET, .handler = index_get},
+        {.uri = "/api/status", .method = HTTP_GET, .handler = status_get},
+        {.uri = "/api/scan", .method = HTTP_GET, .handler = scan_get},
+        {.uri = "/api/mood", .method = HTTP_POST, .handler = mood_post},
+        {.uri = "/api/info", .method = HTTP_POST, .handler = info_post},
+        {.uri = "/api/config", .method = HTTP_POST, .handler = config_post},
+        {.uri = "/api/ble", .method = HTTP_POST, .handler = ble_post},
+        {.uri = "/api/phone", .method = HTTP_POST, .handler = phone_post},
+    };
+    for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
+        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(srv, &uris[i]), TAG, "uri %s", uris[i].uri);
+    }
+    httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, not_found);
+    ESP_LOGI(TAG, "listening on :80");
+    return ESP_OK;
+}

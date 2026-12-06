@@ -8,19 +8,28 @@
 
 static const char *TAG = "button";
 
-#define DEBOUNCE_US (250 * 1000)
+#define DEBOUNCE_US (30 * 1000)
 
-static volatile bool s_pressed;
-static volatile int64_t s_last_edge_us;
+static volatile button_event_t s_event;
+static volatile int64_t s_down_us;      /* 0 = not pressed */
 
 static void IRAM_ATTR on_edge(void *arg)
 {
     (void)arg;
     const int64_t now = esp_timer_get_time();
-    if (now - s_last_edge_us > DEBOUNCE_US) {
-        s_pressed = true;
+    if (gpio_get_level(PIN_BOOT_BTN) == 0) {
+        if (s_down_us == 0) {
+            s_down_us = now;
+        }
+    } else if (s_down_us != 0) {
+        const int64_t held = now - s_down_us;
+        s_down_us = 0;
+        if (held >= BUTTON_LONG_MS * 1000LL) {
+            s_event = BUTTON_LONG;
+        } else if (held >= DEBOUNCE_US) {
+            s_event = BUTTON_SHORT;
+        }
     }
-    s_last_edge_us = now;
 }
 
 esp_err_t button_init(void)
@@ -30,7 +39,7 @@ esp_err_t button_init(void)
         .pin_bit_mask = 1ULL << PIN_BOOT_BTN,
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
-        .intr_type = GPIO_INTR_NEGEDGE,
+        .intr_type = GPIO_INTR_ANYEDGE,
     };
     ESP_RETURN_ON_ERROR(gpio_config(&cfg), TAG, "config");
     const esp_err_t err = gpio_install_isr_service(0);
@@ -38,16 +47,9 @@ esp_err_t button_init(void)
     return gpio_isr_handler_add(PIN_BOOT_BTN, on_edge, NULL);
 }
 
-bool button_take_press(void)
+button_event_t button_take_event(void)
 {
-    if (!s_pressed) {
-        return false;
-    }
-    s_pressed = false;
-    return true;
-}
-
-bool button_is_down(void)
-{
-    return gpio_get_level(PIN_BOOT_BTN) == 0;
+    const button_event_t e = s_event;
+    s_event = BUTTON_NONE;
+    return e;
 }

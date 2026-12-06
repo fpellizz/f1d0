@@ -25,3 +25,6 @@ const char *face_mood_name(face_mood_t mood);
 
 /** Main colour of a mood as 0xRRGGBB (e.g. to tint the RGB LED). */
 uint32_t face_mood_color(face_mood_t mood);
+
+/** Show or hide the face (e.g. while the info screen is up). Call with the LVGL lock held. */
+void face_set_visible(bool visible);

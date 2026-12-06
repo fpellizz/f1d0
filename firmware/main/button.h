@@ -1,13 +1,17 @@
 #pragma once
 
-#include <stdbool.h>
 #include "esp_err.h"
 
-/** BOOT button (GPIO9, active low) as a user input, edge-triggered with debounce. */
+typedef enum {
+    BUTTON_NONE = 0,
+    BUTTON_SHORT,           /* released before BUTTON_LONG_MS */
+    BUTTON_LONG,            /* held at least BUTTON_LONG_MS */
+} button_event_t;
+
+#define BUTTON_LONG_MS 700
+
+/** BOOT button (GPIO9, active low) as a user input. */
 esp_err_t button_init(void);
 
-/** True once per press since the last call. */
-bool button_take_press(void);
-
-/** True while the button is held down. */
-bool button_is_down(void);
+/** Latest unread event (reported on release), BUTTON_NONE if none. */
+button_event_t button_take_event(void);
