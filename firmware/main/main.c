@@ -21,6 +21,7 @@
 #include "info.h"
 #include "rainbow.h"
 #include "phone_wifi.h"
+#include "mind.h"
 #include "led.h"
 #include "net.h"
 #include "radar.h"
@@ -47,6 +48,9 @@ static const char *TAG = "f1d0";
 #define GREET_MS        3500    /* ... then happy until this time */
 #define PET_MS          3000    /* short press while awake -> love */
 #define RAINBOW_MS      3500    /* ... then a rainbow */
+#define PLAY_MS         3000    /* double press -> play */
+#define PLAY_STEP_MS    450
+#define NAP_BLOCK_MS    (15 * 60 * 1000)  /* after waking up: no new nap for this long */
 #define CLOSE_CM        45      /* radar: closer than this -> love */
 #define FIDGET_MIN_MS   15000   /* idle: random short mood every 15..40 s */
 #define FIDGET_MAX_MS   40000
@@ -64,6 +68,7 @@ static face_mood_t s_manual = FACE_MOOD_COUNT;    /* COUNT = auto */
 static int64_t s_manual_until_us;                 /* 0 = no expiry */
 static int64_t s_info_until_us;
 static app_status_t s_status = {.mood = FACE_MOOD_COUNT};
+static button_event_t s_poke;                     /* web "pet"/"play" */
 
 void app_set_manual_mood(face_mood_t mood, uint32_t ms)
 {
@@ -78,6 +83,13 @@ void app_show_info(uint32_t ms)
 {
     portENTER_CRITICAL(&s_lock);
     s_info_until_us = esp_timer_get_time() + ms * 1000LL;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void app_poke(int button_event)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_poke = (button_event_t)button_event;
     portEXIT_CRITICAL(&s_lock);
 }
 
@@ -172,46 +184,17 @@ static bool in_night(const settings_t *cfg)
                                            : (h >= cfg->night_from || h < cfg->night_to);
 }
 
-/** Random idle mood, biased by the weather. */
-static face_mood_t pick_fidget(void)
-{
-    face_mood_t pool[8] = {FACE_MOOD_HAPPY, FACE_MOOD_WINK, FACE_MOOD_SUSPICIOUS, FACE_MOOD_SURPRISED};
-    int n = 4;
-    weather_t w;
-    weather_get(&w);
-    if (w.valid) {
-        switch (w.kind) {
-        case WEATHER_CLEAR:
-            pool[n++] = FACE_MOOD_HAPPY;
-            pool[n++] = FACE_MOOD_HAPPY;
-            break;
-        case WEATHER_RAIN:
-        case WEATHER_STORM:
-            pool[n++] = FACE_MOOD_SAD;
-            pool[n++] = FACE_MOOD_SAD;
-            break;
-        case WEATHER_SNOW:
-            pool[n++] = FACE_MOOD_SURPRISED;
-            pool[n++] = FACE_MOOD_LOVE;
-            break;
-        case WEATHER_FOG:
-            pool[n++] = FACE_MOOD_SLEEPY;
-            break;
-        default:
-            break;
-        }
-    }
-    return pool[esp_random() % n];
-}
-
 /*
  * Mood selection, highest priority first:
  *   manual mood from the web page
  *   asleep (no presence for AWAY_MS, or night)   sleepy, backlight dimmed
  *   wake-up / phone arrives                      surprised, then happy
  *   short press while awake                      love for PET_MS ("petting"), then a rainbow
+ *   double press while awake                     play: quick happy/wink/surprised for PLAY_MS
  *   radar: very close                            love
- *   idle fidget                                  short random mood, biased by the weather
+ *   idle fidget                                  short mood picked by mind.c from needs and weather
+ * Sleep: nobody around for AWAY_MS, the night window, or a daytime nap when energy runs out
+ * (only the button ends a nap early; it ends by itself once rested).
  *   otherwise                                    idle
  * The info screen (clock, weather) replaces the face on long press, on request, and now and then.
  */
@@ -225,6 +208,13 @@ static void behaviour_loop(void)
     uint32_t pet_until = 0;
     bool petting = false;
     uint32_t rainbow_until = 0;
+    uint32_t play_until = 0;
+    typedef enum { SLEEP_NONE, SLEEP_ALONE, SLEEP_NIGHT, SLEEP_NAP } sleep_reason_t;
+    sleep_reason_t sleep_reason = SLEEP_NONE;
+    bool night_noted = false;
+    uint32_t phone_left_at = 0;
+    bool phone_ever = false;
+    uint32_t nap_blocked_until = 0;
     uint32_t next_fidget = last_seen + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
     uint32_t fidget_until = 0;
     face_mood_t fidget = FACE_MOOD_IDLE;
@@ -248,9 +238,15 @@ static void behaviour_loop(void)
         const bool night = in_night(&cfg);
 
         /* inputs */
-        const button_event_t btn = button_take_event();
+        button_event_t btn = button_take_event();
+        if (btn == BUTTON_NONE) {
+            portENTER_CRITICAL(&s_lock);
+            btn = s_poke;
+            s_poke = BUTTON_NONE;
+            portEXIT_CRITICAL(&s_lock);
+        }
         if (btn != BUTTON_NONE) {
-            ESP_LOGI(TAG, "button %s%s", btn == BUTTON_LONG ? "long" : "short", asleep ? " (wake-up)" : "");
+            ESP_LOGI(TAG, "button %s%s", btn == BUTTON_LONG ? "long" : btn == BUTTON_DOUBLE ? "double" : "short", asleep ? " (wake-up)" : "");
             last_button = now;
         }
         ble_presence_t ble;
@@ -262,6 +258,13 @@ static void behaviour_loop(void)
         if (phone_near != phone_was_near) {
             ESP_LOGI(TAG, "phone %s (ble %d, wifi %d)", phone_near ? "near" : "gone", ble.near, wp.near);
             phone_was_near = phone_near;
+            if (phone_near) {
+                mind_event(MIND_EV_ARRIVAL, phone_ever ? (int32_t)((now - phone_left_at) / 1000) : -1);
+                phone_ever = true;
+            } else {
+                phone_left_at = now;
+                mind_event(MIND_EV_LEFT, 0);
+            }
         }
         bool present = btn != BUTTON_NONE || phone_near;
         bool close = false;
@@ -275,36 +278,89 @@ static void behaviour_loop(void)
             last_uart_ok = uart_ok;
         }
 #endif
+        const bool company = present;      /* before the night masking: affection still grows */
         /* at night only the button counts */
         if (night && btn == BUTTON_NONE) {
             present = false;
         }
 
         /* sleep / wake */
+        if (!night) {
+            night_noted = false;
+        }
+        if (asleep && night && sleep_reason != SLEEP_NIGHT) {
+            sleep_reason = SLEEP_NIGHT;             /* a nap or a doze turned into the night */
+            mind_set_napping(false);
+            if (!night_noted) {
+                night_noted = true;
+                mind_event(MIND_EV_NIGHT, 0);
+            }
+        }
         if (present) {
             last_seen = now;
-            if (asleep) {
-                asleep = false;
-                greeting = true;
-                greet_start = now;
-                next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
-            } else if (btn == BUTTON_SHORT && !greeting) {
-                pet_until = now + PET_MS;
-                petting = true;
-                rainbow_until = 0;
-            } else if (phone_arrived && !greeting) {
-                greeting = true;
-                greet_start = now - SURPRISE_MS;   /* already awake: just the happy part */
+        }
+        /* someone around does not end a nap: only the button does (or being rested) */
+        const bool wake_by_presence = present && (btn != BUTTON_NONE || sleep_reason != SLEEP_NAP);
+        const bool nap_done = asleep && sleep_reason == SLEEP_NAP && mind_nap_over();
+        if (asleep && (wake_by_presence || nap_done)) {
+            if (sleep_reason == SLEEP_NAP || (sleep_reason == SLEEP_NIGHT && !night)) {
+                mind_event(MIND_EV_WOKE, 0);
             }
-        } else if (!asleep && (now - last_seen > AWAY_MS || (night && now - last_button > NIGHT_WAKE_MS))) {
-            ESP_LOGI(TAG, "falling asleep (%s)", night ? "night" : "nobody around");
-            asleep = true;
-            greeting = false;
+            asleep = false;
+            sleep_reason = SLEEP_NONE;
+            mind_set_napping(false);
+            last_seen = now;                        /* give it a while before dozing again */
+            nap_blocked_until = now + NAP_BLOCK_MS;
+            greeting = true;
+            greet_start = now;
+            next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
+        } else if (!asleep && present && btn == BUTTON_SHORT && !greeting) {
+            pet_until = now + PET_MS;
+            petting = true;
+            rainbow_until = 0;
+            play_until = 0;
+            mind_event(MIND_EV_PET, 0);
+        } else if (!asleep && present && btn == BUTTON_DOUBLE && !greeting) {
+            play_until = now + PLAY_MS;
             pet_until = 0;
             petting = false;
             rainbow_until = 0;
-            fidget_until = 0;
+            mind_event(MIND_EV_PLAY, 0);
+        } else if (!asleep && present && phone_arrived && !greeting) {
+            greeting = true;
+            greet_start = now - SURPRISE_MS;        /* already awake: just the happy part */
+        } else if (!asleep) {
+            sleep_reason_t why = SLEEP_NONE;
+            if (night && now - last_button > NIGHT_WAKE_MS) {
+                why = SLEEP_NIGHT;
+            } else if (!night && mind_wants_nap() && (int32_t)(now - nap_blocked_until) >= 0 &&
+                       (int32_t)(play_until - now) <= 0 && !petting) {
+                why = SLEEP_NAP;
+            } else if (now - last_seen > AWAY_MS) {
+                why = SLEEP_ALONE;
+            }
+            if (why != SLEEP_NONE) {
+                ESP_LOGI(TAG, "falling asleep (%s)", why == SLEEP_NIGHT ? "night" : why == SLEEP_NAP ? "nap" : "nobody around");
+                asleep = true;
+                sleep_reason = why;
+                greeting = false;
+                pet_until = 0;
+                petting = false;
+                rainbow_until = 0;
+                play_until = 0;
+                fidget_until = 0;
+                mind_set_napping(why == SLEEP_NAP);
+                if (why == SLEEP_NIGHT) {
+                    if (!night_noted) {
+                        night_noted = true;
+                        mind_event(MIND_EV_NIGHT, 0);
+                    }
+                } else {
+                    mind_event(why == SLEEP_NAP ? MIND_EV_NAP : MIND_EV_ALONE, 0);
+                }
+            }
         }
+        mind_tick(asleep, company, net.time_synced);
 
         /* manual override from the web page */
         portENTER_CRITICAL(&s_lock);
@@ -322,6 +378,9 @@ static void behaviour_loop(void)
         weather_t w;
         weather_get(&w);
         if (w.valid && w.kind != last_weather) {
+            if (last_weather != WEATHER_UNKNOWN) {
+                mind_event(MIND_EV_WEATHER, w.kind);
+            }
             if (last_weather != WEATHER_UNKNOWN && !asleep) {
                 fidget = (w.kind == WEATHER_RAIN || w.kind == WEATHER_STORM) ? FACE_MOOD_SAD
                          : w.kind == WEATHER_CLEAR                           ? FACE_MOOD_HAPPY
@@ -341,13 +400,16 @@ static void behaviour_loop(void)
             mood = FACE_MOOD_SURPRISED;
         } else if (greeting && now - greet_start < GREET_MS) {
             mood = FACE_MOOD_HAPPY;
+        } else if ((int32_t)(play_until - now) > 0) {
+            static const face_mood_t play[] = {FACE_MOOD_HAPPY, FACE_MOOD_WINK, FACE_MOOD_SURPRISED, FACE_MOOD_HAPPY};
+            mood = play[(now / PLAY_STEP_MS) % 4];
         } else if ((int32_t)(pet_until - now) > 0 || close) {
             greeting = false;
             mood = FACE_MOOD_LOVE;
         } else {
             greeting = false;
             if ((int32_t)(now - next_fidget) >= 0) {
-                fidget = pick_fidget();
+                fidget = mind_pick_mood(&w);
                 fidget_until = now + FIDGET_LEN_MS;
                 next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
             }
@@ -466,6 +528,7 @@ void app_main(void)
     display_set_brightness(80);
 
     ESP_ERROR_CHECK(settings_init());
+    mind_init();
     ESP_ERROR_CHECK(button_init());
 #if F1D0_HAS_RADAR
     ESP_ERROR_CHECK(radar_init());

@@ -19,6 +19,8 @@
 #include "lwip/sockets.h"
 #include "net.h"
 #include "phone_wifi.h"
+#include "mind.h"
+#include "button.h"
 #include "settings.h"
 #include "weather.h"
 
@@ -29,7 +31,7 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 /* All handlers run in the single httpd task: static buffers are safe */
 static char s_body[640];
-static char s_json[1280];
+static char s_json[1536];
 
 /* ---- helpers ---- */
 
@@ -149,6 +151,8 @@ static esp_err_t status_get(httpd_req_t *req)
     ble_presence_get(&ble);
     phone_wifi_t wp;
     phone_wifi_get(&wp);
+    mind_state_t pet;
+    mind_get(&pet);
     app_get_status(&app);
 
     char ssid[72], place[72], tz[104], time_s[24] = "";
@@ -169,6 +173,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"weather\":{\"valid\":%s,\"temp\":%.1f,\"code\":%d,\"label\":\"%s\",\"age_s\":%lld},"
              "\"ble\":{\"near\":%s,\"rssi\":%d,\"bonded\":%u,\"pairing\":%s,\"seen_s\":%lld},"
              "\"wphone\":{\"set\":%s,\"near\":%s,\"ip\":\"%s\"},"
+             "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s},"
              "\"cfg\":{\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
@@ -178,7 +183,8 @@ static esp_err_t status_get(httpd_req_t *req)
              w.code, weather_kind_label(w.kind), w.valid ? (now_us - w.updated_us) / 1000000 : -1LL,
              ble.near ? "true" : "false", ble.rssi, ble.bonded, ble.pairing ? "true" : "false",
              ble.last_seen_us ? (now_us - ble.last_seen_us) / 1000000 : -1LL, wp.set ? "true" : "false",
-             wp.near ? "true" : "false", wp.ip, ssid, tz, place,
+             wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
+             pet.napping ? "true" : "false", ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -369,6 +375,43 @@ static esp_err_t phone_post(httpd_req_t *req)
     return send_ok(req);
 }
 
+/* Diary, newest first: [{"t":epoch or 0,"e":"text"}] */
+static esp_err_t diary_get(httpd_req_t *req)
+{
+    static mind_diary_entry_t d[MIND_DIARY_LEN];     /* httpd runs handlers one at a time */
+    const int n = mind_diary(d, MIND_DIARY_LEN);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_sendstr_chunk(req, "[");
+    for (int i = 0; i < n; i++) {
+        char text[2 * sizeof(d[i].text) + 2];
+        json_str(text, sizeof(text), d[i].text);
+        char item[sizeof(text) + 40];
+        snprintf(item, sizeof(item), "%s{\"t\":%lld,\"e\":%s}", i ? "," : "", (long long)d[i].t, text);
+        httpd_resp_sendstr_chunk(req, item);
+    }
+    httpd_resp_sendstr_chunk(req, "]");
+    return httpd_resp_sendstr_chunk(req, NULL);
+}
+
+/* action=pet|play: same as a short / double press of the button */
+static esp_err_t act_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad act request");
+    char action[12];
+    if (!field("action", action, sizeof(action))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action?");
+    }
+    if (strcmp(action, "pet") == 0) {
+        app_poke(BUTTON_SHORT);
+    } else if (strcmp(action, "play") == 0) {
+        app_poke(BUTTON_DOUBLE);
+    } else {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
+    }
+    return send_ok(req);
+}
+
 /* Any unknown URL (captive-portal probes such as /generate_204, /hotspot-detect.html) -> setup page */
 static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t err)
 {
@@ -383,7 +426,7 @@ esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 6144;
-    cfg.max_uri_handlers = 10;
+    cfg.max_uri_handlers = 14;
     cfg.max_open_sockets = 4;
     cfg.lru_purge_enable = true;
 
@@ -399,6 +442,8 @@ esp_err_t web_start(void)
         {.uri = "/api/config", .method = HTTP_POST, .handler = config_post},
         {.uri = "/api/ble", .method = HTTP_POST, .handler = ble_post},
         {.uri = "/api/phone", .method = HTTP_POST, .handler = phone_post},
+        {.uri = "/api/diary", .method = HTTP_GET, .handler = diary_get},
+        {.uri = "/api/act", .method = HTTP_POST, .handler = act_post},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         ESP_RETURN_ON_ERROR(httpd_register_uri_handler(srv, &uris[i]), TAG, "uri %s", uris[i].uri);
