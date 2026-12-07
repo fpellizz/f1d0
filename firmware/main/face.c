@@ -1,5 +1,6 @@
 #include "face.h"
 
+#include <math.h>
 #include <stdbool.h>
 
 #include "display.h"
@@ -108,6 +109,8 @@ static lv_obj_t *s_eye[2];
 static lv_obj_t *s_lid[2];
 static lv_obj_t *s_mouth;
 static lv_obj_t *s_heart[2];
+static lv_obj_t *s_fly;
+static lv_obj_t *s_zzz[3];
 
 /* Heart sprite, rendered once at boot, shared by both canvases (RGB565) */
 static uint16_t s_heart_buf[HEART_W * HEART_H];
@@ -294,9 +297,14 @@ static void glance(void)
     animate(&s_gaze_y, lv_rand(0, 24) - 12, LOOK_MS, 0);
 }
 
+static volatile face_scene_t s_scene;
+
 static void tick_cb(lv_timer_t *t)
 {
     (void)t;
+    if (s_scene != FACE_SCENE_NONE) {
+        return;
+    }
     const uint32_t now = lv_tick_get();
     const mood_style_t *st = &s_styles[s_mood];
 
@@ -309,6 +317,174 @@ static void tick_cb(lv_timer_t *t)
         glance();
         s_next_look_ms = now + lv_rand(1500, 4500);
     }
+}
+
+
+/* ---- scenes ----
+ * A scene is a function of the elapsed time that writes the animated state directly,
+ * run by an LVGL timer. Running lv_anims on the same variables are deleted first;
+ * at the end the current mood style is morphed back in.
+ */
+
+#define SCENE_TICK_MS 30
+
+static lv_timer_t *s_scene_timer;
+static uint32_t s_scene_t0;
+static int32_t s_mouth_size;            /* "O" mouth diameter during a yawn */
+
+static const uint32_t s_scene_ms[FACE_SCENE_COUNT] = {
+    [FACE_SCENE_YAWN] = 2600,
+    [FACE_SCENE_STRETCH] = 2300,
+    [FACE_SCENE_LOOK_AROUND] = 3200,
+    [FACE_SCENE_FLY] = 7000,
+};
+static const char *const s_scene_names[FACE_SCENE_COUNT] = {
+    "none", "yawn", "stretch", "look_around", "fly",
+};
+
+/* value of a segment [t0,t1] going a -> b, eased; outside: clamped */
+static int32_t seg(uint32_t t, uint32_t t0, uint32_t t1, int32_t a, int32_t b)
+{
+    if (t <= t0) {
+        return a;
+    }
+    if (t >= t1) {
+        return b;
+    }
+    const int32_t p = (int32_t)((t - t0) * 1024 / (t1 - t0));
+    const int32_t e = lv_anim_path_ease_in_out(&(lv_anim_t){.start_value = 0, .end_value = 1024,
+                                                            .act_time = p, .duration = 1024});
+    return a + (b - a) * e / 1024;
+}
+
+static int32_t clamp32(int32_t v, int32_t lo, int32_t hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+static void stop_state_anims(void)
+{
+    int32_t *vars[] = {&s_eye_w, &s_eye_h[0], &s_eye_h[1], &s_base_y, &s_gaze_x, &s_gaze_y,
+                       &s_blink, &s_lid_drop[0], &s_lid_drop[1], &s_lid_angle};
+    for (size_t i = 0; i < sizeof(vars) / sizeof(vars[0]); i++) {
+        lv_anim_delete(vars[i], exec_var);
+    }
+}
+
+static void scene_frame(uint32_t t)
+{
+    const mood_style_t *st = &s_styles[s_mood];
+    const int32_t w0 = st->w, h0 = st->h[0], y0 = st->y;
+
+    switch (s_scene) {
+    case FACE_SCENE_YAWN: {
+        int32_t h = t < 1500 ? seg(t, 0, 600, h0, h0 * 45 / 100) : seg(t, 1500, 1900, h0 * 45 / 100, 10);
+        if (t >= 2100) {
+            h = seg(t, 2100, 2500, 10, h0);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_base_y = seg(t, 0, 600, y0, y0 - 8);
+        if (t >= 2100) {
+            s_base_y = seg(t, 2100, 2500, y0 - 8, y0);
+        }
+        s_mouth_size = t < 1700 ? seg(t, 200, 900, 8, 44) : seg(t, 1700, 2200, 44, 0);
+        if (s_mouth_size > 2) {
+            lv_obj_set_size(s_mouth, s_mouth_size, s_mouth_size * 5 / 4);
+            lv_arc_set_angles(s_mouth, 0, 360);
+            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
+            s_mouth_y = 40 + s_mouth_size / 4;
+            lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+        }
+        break;
+    }
+    case FACE_SCENE_STRETCH: {
+        int32_t h = seg(t, 0, 350, h0, 12);
+        if (t >= 1600) {
+            h = t < 1950 ? seg(t, 1600, 1950, 12, h0 * 115 / 100) : seg(t, 1950, 2250, h0 * 115 / 100, h0);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        int32_t w = seg(t, 0, 350, w0, w0 * 13 / 10);
+        if (t >= 400) {
+            w = t < 1200 ? seg(t, 400, 1200, w0 * 13 / 10, w0 * 8 / 10) : seg(t, 1200, 1600, w0 * 8 / 10, w0);
+        }
+        s_eye_w = w;
+        int32_t y = seg(t, 0, 350, y0, y0 + 10);
+        if (t >= 400) {
+            y = t < 1200 ? seg(t, 400, 1200, y0 + 10, y0 - 28) : seg(t, 1200, 1600, y0 - 28, y0);
+        }
+        s_base_y = y;
+        break;
+    }
+    case FACE_SCENE_LOOK_AROUND: {
+        int32_t x = 0, y = 0;
+        if (t < 1000) {
+            x = seg(t, 0, 400, 0, -40);
+        } else if (t < 2200) {
+            x = seg(t, 1000, 1500, -40, 40);
+        } else {
+            x = seg(t, 2200, 2600, 40, 0);
+            y = t < 2800 ? seg(t, 2200, 2600, 0, -16) : seg(t, 2800, 3150, -16, 0);
+        }
+        s_gaze_x = x;
+        s_gaze_y = y;
+        /* curious blink in the middle */
+        s_blink = (t > 1700 && t < 1880) ? seg(t, 1700, 1790, 0, 1000) - seg(t, 1790, 1880, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_FLY: {
+        const float ft = t / 1000.0f;
+        float fx = 105.0f * sinf(ft * 2.7f) * cosf(ft * 1.1f);
+        float fy = -38.0f + 26.0f * sinf(ft * 3.9f);
+        if (t < 900) {                          /* flies in from the right */
+            fx += (900 - t) * 0.25f;
+        } else if (t > 6000) {                  /* and leaves to the top left */
+            fx -= (t - 6000) * 0.3f;
+            fy -= (t - 6000) * 0.12f;
+        }
+        const int32_t wing = (t / 60) % 2 ? 9 : 6;   /* buzzing */
+        lv_obj_set_size(s_fly, wing, 6);
+        lv_obj_align(s_fly, LV_ALIGN_CENTER, (int32_t)fx, (int32_t)fy);
+        lv_obj_remove_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+        s_gaze_x = clamp32((int32_t)(fx * 0.28f), -32, 32);
+        s_gaze_y = clamp32((int32_t)((fy - s_base_y) * 0.3f), -18, 14);
+        break;
+    }
+    default:
+        break;
+    }
+    apply_layout();
+}
+
+static void scene_stop(void)
+{
+    if (s_scene == FACE_SCENE_NONE) {
+        return;
+    }
+    s_scene = FACE_SCENE_NONE;
+    if (s_scene_timer) {
+        lv_timer_pause(s_scene_timer);
+    }
+    lv_obj_add_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+    s_blink = 0;
+}
+
+static void restore_mood(void);
+
+static void scene_cb(lv_timer_t *timer)
+{
+    (void)timer;
+    if (s_scene == FACE_SCENE_NONE) {
+        return;
+    }
+    const uint32_t t = lv_tick_elaps(s_scene_t0);
+    if (t >= s_scene_ms[s_scene]) {
+        scene_stop();
+        restore_mood();
+        return;
+    }
+    scene_frame(t);
 }
 
 /* ---- public API ---- */
@@ -357,6 +533,23 @@ void face_create(lv_obj_t *parent)
     }
     render_heart(s_heart[0], s_styles[FACE_MOOD_LOVE].color);   /* buffer is shared */
 
+    s_fly = lv_obj_create(s_face);
+    lv_obj_remove_style_all(s_fly);
+    lv_obj_set_style_bg_opa(s_fly, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_fly, lv_color_hex(0xD8D8D8), 0);
+    lv_obj_set_style_radius(s_fly, LV_RADIUS_CIRCLE, 0);
+    lv_obj_add_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+
+    for (int i = 0; i < 3; i++) {
+        s_zzz[i] = lv_label_create(s_face);
+        lv_label_set_text(s_zzz[i], i == 2 ? "Z" : "z");
+        lv_obj_set_style_text_font(s_zzz[i], i == 2 ? &lv_font_montserrat_28 : &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(FACE_PURPLE), 0);
+        lv_obj_add_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    s_scene_timer = lv_timer_create(scene_cb, SCENE_TICK_MS, NULL);
+    lv_timer_pause(s_scene_timer);
+
     s_eye_w = st->w;
     s_eye_h[0] = st->h[0];
     s_eye_h[1] = st->h[1];
@@ -378,6 +571,7 @@ void face_set_mood(face_mood_t mood)
     if (mood >= FACE_MOOD_COUNT || !s_face) {
         return;
     }
+    scene_stop();
     const mood_style_t *to = &s_styles[mood];
     const bool hearts_changed = to->hearts != s_styles[s_mood].hearts;
     s_mood = mood;
@@ -423,5 +617,76 @@ void face_set_visible(bool visible)
         lv_obj_remove_flag(s_face, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_face, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void restore_mood(void)
+{
+    face_set_mood(s_mood);      /* morphs every animated quantity back to the mood style */
+}
+
+void face_play_scene(face_scene_t scene)
+{
+    if (!s_face || scene <= FACE_SCENE_NONE || scene >= FACE_SCENE_COUNT) {
+        return;
+    }
+    scene_stop();
+    stop_state_anims();
+    s_scene = scene;
+    s_scene_t0 = lv_tick_get();
+    lv_timer_resume(s_scene_timer);
+    scene_frame(0);
+}
+
+bool face_scene_active(void)
+{
+    return s_scene != FACE_SCENE_NONE;
+}
+
+uint32_t face_scene_duration_ms(face_scene_t scene)
+{
+    return scene > FACE_SCENE_NONE && scene < FACE_SCENE_COUNT ? s_scene_ms[scene] : 0;
+}
+
+const char *face_scene_name(face_scene_t scene)
+{
+    return scene < FACE_SCENE_COUNT ? s_scene_names[scene] : "?";
+}
+
+/* ---- sleep "Z"s: each rises up-right from above the right eye and fades, staggered ---- */
+
+#define ZZZ_MS 3600
+
+static void zzz_cb(void *obj, int32_t v)
+{
+    /* v: 0..1000 progress */
+    lv_obj_align((lv_obj_t *)obj, LV_ALIGN_CENTER, EYE_SPACING + 30 + v * 40 / 1000, s_base_y - 30 - v * 50 / 1000);
+    const int32_t opa = v < 200 ? v * 255 / 200 : (1000 - v) * 255 / 800;
+    lv_obj_set_style_text_opa((lv_obj_t *)obj, (lv_opa_t)opa, 0);
+}
+
+void face_set_zzz(bool on)
+{
+    if (!s_face) {
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        lv_anim_delete(s_zzz[i], zzz_cb);
+        if (!on) {
+            lv_obj_add_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_set_style_text_opa(s_zzz[i], LV_OPA_TRANSP, 0);
+        lv_obj_remove_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, s_zzz[i]);
+        lv_anim_set_exec_cb(&a, zzz_cb);
+        lv_anim_set_values(&a, 0, 1000);
+        lv_anim_set_duration(&a, ZZZ_MS);
+        lv_anim_set_delay(&a, i * ZZZ_MS / 3);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_path_cb(&a, lv_anim_path_linear);
+        lv_anim_start(&a);
     }
 }

@@ -38,6 +38,8 @@ small{color:var(--mut)}
 <div id="needs"></div>
 <small id="petinfo"></small>
 <div class="row" style="margin-top:10px"><button class="pri" onclick="act('pet')">Accarezza</button><button class="pri" onclick="act('play')">Gioca</button></div>
+<div class="row" style="margin-top:8px"><button onclick="act('yawn')">Sbadiglio</button><button onclick="act('stretch')">Stiracchiata</button><button onclick="act('look')">Si guarda in giro</button><button onclick="act('fly')">Moscerino</button></div>
+<small>Le scene partono solo se è sveglio e senza umore forzato.</small>
 <h3>Diario</h3>
 <ul id="diary"></ul>
 </section>
@@ -130,7 +132,7 @@ async function post(url,body){
 const enc=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 async function save(o){const r=await post('/api/config',enc(o));if(r){toast(r.restart?'Salvato, riavvio…':'Salvato');refresh()}}
 function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(refresh)}
-function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(a=='pet'?'Carezza!':'Si gioca!');setTimeout(()=>{refresh();diary()},800)}})}
+function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast({pet:'Carezza!',play:'Si gioca!'}[a]||'Ok');setTimeout(()=>{refresh();diary()},800)}})}
 const NEEDS=[['energy','Energia','#ffd54f'],['affection','Affetto','#ff6fa8'],['fun','Divertimento','#4fc3f7']];
 async function diary(){try{const r=await fetch('/api/diary');const d=await r.json();$('diary').innerHTML=d.map(x=>'<li><time>'+(x.t?new Date(x.t*1000).toLocaleString('it-IT',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'—')+'</time>'+x.e.replace(/</g,'&lt;')+'</li>').join('')||'<li><small>Ancora niente da raccontare.</small></li>'}catch(e){}}
 function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(a=='this'?'Telefono registrato':'Fatto');refresh()})}

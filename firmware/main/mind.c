@@ -28,6 +28,7 @@ static const char *TAG = "mind";
 #define ARRIVAL_AFFECTION   8.0f
 #define ARRIVAL_FUN         10.0f
 #define WEATHER_FUN         8.0f
+#define FLY_FUN             6.0f
 
 #define NAP_BELOW           20.0f       /* daytime nap when energy drops below this */
 #define NAP_UNTIL           70.0f
@@ -228,6 +229,9 @@ void mind_event(mind_event_t ev, int32_t arg)
     case MIND_EV_WEATHER:
         s_st.fun = clampf(s_st.fun + WEATHER_FUN);
         break;
+    case MIND_EV_FLY:
+        s_st.fun = clampf(s_st.fun + FLY_FUN);
+        break;
     default:
         break;
     }
@@ -243,6 +247,7 @@ void mind_event(mind_event_t ev, int32_t arg)
     case MIND_EV_NIGHT:   strlcpy(text, "Buonanotte", sizeof(text)); break;
     case MIND_EV_NAP:     strlcpy(text, "Ero stanco: pisolino", sizeof(text)); break;
     case MIND_EV_ALONE:   strlcpy(text, "Non c'era nessuno: mi sono appisolato", sizeof(text)); break;
+    case MIND_EV_FLY:     strlcpy(text, "Ho inseguito un moscerino", sizeof(text)); break;
     case MIND_EV_WEATHER:
         snprintf(text, sizeof(text), "Il tempo e' cambiato: %s", weather_kind_label((weather_kind_t)arg));
         break;
@@ -295,6 +300,32 @@ face_mood_t mind_pick_mood(const weather_t *w)
     }
 #undef ADD
     return pool[esp_random() % n];
+}
+
+face_scene_t mind_pick_scene(void)
+{
+    mind_state_t st;
+    mind_get(&st);
+    /* weights; the rest of the time a mood is shown */
+    const int yawn = st.energy < 35 ? 5 : st.energy < 55 ? 1 : 0;
+    const int stretch = st.energy > 60 ? 1 : 0;
+    const int look = 2;
+    const int fly = st.fun < 50 ? 3 : 1;
+    const int none = 9;
+    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + none));
+    if ((r -= yawn) < 0) {
+        return FACE_SCENE_YAWN;
+    }
+    if ((r -= stretch) < 0) {
+        return FACE_SCENE_STRETCH;
+    }
+    if ((r -= look) < 0) {
+        return FACE_SCENE_LOOK_AROUND;
+    }
+    if ((r -= fly) < 0) {
+        return FACE_SCENE_FLY;
+    }
+    return FACE_SCENE_NONE;
 }
 
 bool mind_wants_nap(void)
