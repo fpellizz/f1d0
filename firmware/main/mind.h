@@ -23,6 +23,7 @@ typedef enum {
     MIND_EV_NAP,            /* tired: daytime nap */
     MIND_EV_ALONE,          /* nobody around: dozed off */
     MIND_EV_WEATHER,        /* weather changed (novelty) */
+    MIND_EV_FLY,            /* chased a fly (scene) */
     MIND_EV_COUNT,
 } mind_event_t;
 
@@ -52,6 +53,9 @@ void mind_event(mind_event_t ev, int32_t arg);
 
 /** Mood for an idle fidget, from the needs (and the weather). */
 face_mood_t mind_pick_mood(const weather_t *w);
+
+/** Scene for an idle moment, or FACE_SCENE_NONE to show a mood instead. */
+face_scene_t mind_pick_scene(void);
 
 /** Daytime nap wanted (very tired) / nap can end (rested). */
 bool mind_wants_nap(void);

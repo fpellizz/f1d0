@@ -23,3 +23,6 @@ void app_get_status(app_status_t *out);
 
 /** Act as if the button was used (BUTTON_SHORT = pet, BUTTON_DOUBLE = play), e.g. from the web page. */
 void app_poke(int button_event);
+
+/** Play a face scene now (if awake and idle), e.g. from the web page. */
+void app_play_scene(face_scene_t scene);

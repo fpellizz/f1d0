@@ -26,5 +26,27 @@ const char *face_mood_name(face_mood_t mood);
 /** Main colour of a mood as 0xRRGGBB (e.g. to tint the RGB LED). */
 uint32_t face_mood_color(face_mood_t mood);
 
+typedef enum {
+    FACE_SCENE_NONE = 0,
+    FACE_SCENE_YAWN,        /* squint, big "O" mouth, eyes close and reopen */
+    FACE_SCENE_STRETCH,     /* eyes squeezed shut, stretch up, pop open */
+    FACE_SCENE_LOOK_AROUND, /* left, right, up, back */
+    FACE_SCENE_FLY,         /* a fly wanders on screen, the eyes follow it */
+    FACE_SCENE_COUNT,
+} face_scene_t;
+
+/** Play a short scripted scene over the current (idle) face; any face_set_mood() aborts it.
+ *  Call with the LVGL lock held. */
+void face_play_scene(face_scene_t scene);
+
+/** A scene is running (thread-safe read). */
+bool face_scene_active(void);
+
+uint32_t face_scene_duration_ms(face_scene_t scene);
+const char *face_scene_name(face_scene_t scene);
+
+/** "Z" bubbles rising while asleep. Call with the LVGL lock held. */
+void face_set_zzz(bool on);
+
 /** Show or hide the face (e.g. while the info screen is up). Call with the LVGL lock held. */
 void face_set_visible(bool visible);

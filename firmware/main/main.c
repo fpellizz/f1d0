@@ -69,6 +69,7 @@ static int64_t s_manual_until_us;                 /* 0 = no expiry */
 static int64_t s_info_until_us;
 static app_status_t s_status = {.mood = FACE_MOOD_COUNT};
 static button_event_t s_poke;                     /* web "pet"/"play" */
+static face_scene_t s_poke_scene;                 /* web scene request */
 
 void app_set_manual_mood(face_mood_t mood, uint32_t ms)
 {
@@ -90,6 +91,13 @@ void app_poke(int button_event)
 {
     portENTER_CRITICAL(&s_lock);
     s_poke = (button_event_t)button_event;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void app_play_scene(face_scene_t scene)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_poke_scene = scene;
     portEXIT_CRITICAL(&s_lock);
 }
 
@@ -138,6 +146,28 @@ static void apply_info(bool show, bool refresh)
     portENTER_CRITICAL(&s_lock);
     s_status.info_shown = shown;
     portEXIT_CRITICAL(&s_lock);
+}
+
+static void start_scene(face_scene_t scene)
+{
+    if (lvgl_port_lock(0)) {
+        face_play_scene(scene);
+        lvgl_port_unlock();
+    }
+    ESP_LOGI(TAG, "scene=%s", face_scene_name(scene));
+    if (scene == FACE_SCENE_FLY) {
+        mind_event(MIND_EV_FLY, 0);
+    }
+}
+
+static void apply_zzz(bool on)
+{
+    static bool shown;
+    if (on != shown && lvgl_port_lock(0)) {
+        face_set_zzz(on);
+        shown = on;
+        lvgl_port_unlock();
+    }
 }
 
 static void apply_rainbow(bool show)
@@ -215,6 +245,7 @@ static void behaviour_loop(void)
     uint32_t phone_left_at = 0;
     bool phone_ever = false;
     uint32_t nap_blocked_until = 0;
+    face_scene_t pending_scene = FACE_SCENE_NONE;
     uint32_t next_fidget = last_seen + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
     uint32_t fidget_until = 0;
     face_mood_t fidget = FACE_MOOD_IDLE;
@@ -303,7 +334,8 @@ static void behaviour_loop(void)
         const bool wake_by_presence = present && (btn != BUTTON_NONE || sleep_reason != SLEEP_NAP);
         const bool nap_done = asleep && sleep_reason == SLEEP_NAP && mind_nap_over();
         if (asleep && (wake_by_presence || nap_done)) {
-            if (sleep_reason == SLEEP_NAP || (sleep_reason == SLEEP_NIGHT && !night)) {
+            const bool morning = sleep_reason == SLEEP_NIGHT && !night;
+            if (sleep_reason == SLEEP_NAP || morning) {
                 mind_event(MIND_EV_WOKE, 0);
             }
             asleep = false;
@@ -314,6 +346,10 @@ static void behaviour_loop(void)
             greeting = true;
             greet_start = now;
             next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
+            if (morning || sleep_reason == SLEEP_NAP) {
+                greeting = false;                   /* stretches instead of the surprised greeting */
+                pending_scene = FACE_SCENE_STRETCH;
+            }
         } else if (!asleep && present && btn == BUTTON_SHORT && !greeting) {
             pet_until = now + PET_MS;
             petting = true;
@@ -409,18 +445,40 @@ static void behaviour_loop(void)
         } else {
             greeting = false;
             if ((int32_t)(now - next_fidget) >= 0) {
-                fidget = mind_pick_mood(&w);
-                fidget_until = now + FIDGET_LEN_MS;
-                next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
+                const face_scene_t sc = mind_pick_scene();
+                if (sc != FACE_SCENE_NONE) {
+                    pending_scene = sc;
+                    fidget_until = 0;
+                } else {
+                    fidget = mind_pick_mood(&w);
+                    fidget_until = now + FIDGET_LEN_MS;
+                }
+                next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS) + face_scene_duration_ms(sc);
             }
             mood = (int32_t)(fidget_until - now) > 0 ? fidget : FACE_MOOD_IDLE;
         }
         apply_mood(mood);
 
+        /* scenes: only over the plain idle face */
+        portENTER_CRITICAL(&s_lock);
+        if (s_poke_scene != FACE_SCENE_NONE) {
+            pending_scene = s_poke_scene;
+            s_poke_scene = FACE_SCENE_NONE;
+        }
+        portEXIT_CRITICAL(&s_lock);
+        if (pending_scene != FACE_SCENE_NONE) {
+            if (asleep || manual != FACE_MOOD_COUNT) {
+                pending_scene = FACE_SCENE_NONE;
+            } else if (mood == FACE_MOOD_IDLE && !info_requested && !face_scene_active()) {
+                start_scene(pending_scene);
+                pending_scene = FACE_SCENE_NONE;
+            }
+        }
+
         /* info screen */
         bool show_info = info_requested;
         /* the setup AP credentials are always shown: they are needed to reach the page */
-        if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) &&
+        if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) && !face_scene_active() &&
             (int32_t)(now - next_info) >= 0) {
             app_show_info(INFO_LEN_MS);
             next_info = now + (net.ap_on ? SETUP_EVERY_MS : INFO_EVERY_MS);
@@ -442,6 +500,7 @@ static void behaviour_loop(void)
         /* backlight */
         const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info;
         apply_brightness(dim ? BRIGHT_ASLEEP : cfg.brightness);
+        apply_zzz(dim);
 
         /* LED under the display: mirrors what the screen shows */
         const uint8_t led_level = (uint8_t)(cfg.brightness * LED_MAX / 100);
