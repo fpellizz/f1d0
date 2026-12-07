@@ -60,6 +60,7 @@ esp_err_t settings_init(void)
         .led_night = true,
     };
     strcpy(c.tz, DEFAULT_TZ);
+    strcpy(c.name, "F1d0");
 
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
@@ -72,6 +73,11 @@ esp_err_t settings_init(void)
             strcpy(c.tz, tz);
         }
         load_str(h, "place", c.place, sizeof(c.place));
+        char name[sizeof(c.name)];
+        load_str(h, "name", name, sizeof(name));
+        if (name[0]) {
+            strcpy(c.name, name);
+        }
         if (nvs_get_u8(h, "has_loc", &u8) == ESP_OK) {
             c.has_location = u8 != 0;
         }
@@ -128,6 +134,7 @@ esp_err_t settings_set(const settings_t *in)
     err |= nvs_set_str(h, "pass", in->pass);
     err |= nvs_set_str(h, "tz", in->tz);
     err |= nvs_set_str(h, "place", in->place);
+    err |= nvs_set_str(h, "name", in->name);
     err |= nvs_set_u8(h, "has_loc", in->has_location);
     err |= save_float(h, "lat", in->lat);
     err |= save_float(h, "lon", in->lon);

@@ -36,6 +36,7 @@ static bool s_sta_enabled;
 static void (*s_on_connected)(void);
 static esp_netif_t *s_ap_netif;
 static bool s_dns_started;
+static volatile int s_ap_clients;   /* phones on the setup AP: while > 0 the station stops scanning */
 
 static void set_ap(bool on)
 {
@@ -73,6 +74,12 @@ static void set_ap(bool on)
 static void retry_cb(void *arg)
 {
     (void)arg;
+    if (s_ap_clients > 0) {
+        /* a join attempt scans every channel and takes the AP off its channel for seconds:
+         * the phone on the setup AP would lose the page. Wait until it leaves. */
+        esp_timer_start_once(s_retry_timer, RETRY_MAX_MS * 1000ULL);
+        return;
+    }
     esp_wifi_connect();
 }
 
@@ -129,10 +136,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             s_on_connected();
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
-        ESP_LOGI(TAG, "client joined the setup AP");
+        s_ap_clients++;
+        ESP_LOGI(TAG, "client joined the setup AP (%d connected)", s_ap_clients);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
         const wifi_event_ap_stadisconnected_t *e = data;
-        ESP_LOGI(TAG, "client left the setup AP (reason %d)", e->reason);
+        if (s_ap_clients > 0) {
+            s_ap_clients--;
+        }
+        ESP_LOGI(TAG, "client left the setup AP (reason %d, %d connected)", e->reason, s_ap_clients);
     } else if (base == IP_EVENT && id == IP_EVENT_ASSIGNED_IP_TO_CLIENT) {
         const ip_event_assigned_ip_to_client_t *e = data;
         ESP_LOGI(TAG, "setup AP client got " IPSTR, IP2STR(&e->ip));

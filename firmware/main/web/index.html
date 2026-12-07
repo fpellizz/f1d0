@@ -31,10 +31,11 @@ small{color:var(--mut)}
 </head>
 <body>
 <main>
-<h1>F1d0</h1>
+<h1 id="ptitle">F1d0</h1>
 
 <section>
 <h2>Come sta</h2>
+<div class="row" style="margin-bottom:8px"><input id="pname" maxlength="23" placeholder="Nome"><button onclick="save({name:pname.value})" style="flex:0 0 auto">Dai il nome</button></div>
 <div id="needs"></div>
 <small id="petinfo"></small>
 <div class="kv" id="charkv" style="margin-top:8px"></div>
@@ -180,6 +181,7 @@ async function refresh(){
     ['Wi-Fi',ns+(s.cfg.ssid?' «'+esc(s.cfg.ssid)+'»':'')+(s.net.ip?' — '+s.net.ip+' ('+s.net.rssi+' dBm)':'')+(s.net.why?' — '+esc(s.net.why)+' ('+s.net.reason+')':'')+(s.net.ap?' — AP di setup attivo':'')],
     ['Memoria',(s.heap/1024).toFixed(0)+' KB liberi, acceso da '+Math.floor(s.uptime_s/60)+' min'],
   ]);
+  if(s.cfg.name){$('ptitle').textContent=s.cfg.name;document.title=s.cfg.name}
   if(s.pet){$('needs').innerHTML=NEEDS.map(([k,l,c])=>'<div class="need"><span>'+l+'</span><div class="bar"><i style="width:'+s.pet[k]+'%;background:'+c+'"></i></div><span>'+s.pet[k]+'</span></div>').join('');
     $('petinfo').textContent=(s.pet.napping?'Sta facendo un pisolino. ':s.asleep?'Dorme. ':'')+'È un '+s.pet.stage+(s.pet.age_d?' di '+s.pet.age_d+(s.pet.age_d==1?' giorno.':' giorni.'):' nato da poco.');
     const T=['Vivacità','Affettuosità','Sonno','Curiosità'];
@@ -203,6 +205,7 @@ async function refresh(){
     first=false;
     $('bright').value=s.cfg.bright;$('bv').textContent=s.cfg.bright;
     $('nf').value=s.cfg.night_from;$('nt').value=s.cfg.night_to;$('ia').checked=s.cfg.info_auto;$('lo').checked=s.cfg.led_on;$('ln').checked=s.cfg.led_night;
+    $('pname').value=s.cfg.name;
     $('place').value=s.cfg.place;$('tz').value=s.cfg.tz;$('ssid').value=s.cfg.ssid;
     if(s.cfg.has_loc){$('lat').value=s.cfg.lat;$('lon').value=s.cfg.lon}
   }
