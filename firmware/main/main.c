@@ -156,16 +156,6 @@ static void big_welcome(bool *petting, uint32_t *pet_until, uint32_t now)
     ESP_LOGI(TAG, "big welcome");
 }
 
-static void apply_stage(int stage)
-{
-    static int shown = -1;
-    if (stage != shown && lvgl_port_lock(0)) {
-        face_set_stage(stage);
-        shown = stage;
-        lvgl_port_unlock();
-    }
-}
-
 static void start_scene(face_scene_t scene)
 {
     if (lvgl_port_lock(0)) {
@@ -423,11 +413,6 @@ static void behaviour_loop(void)
             }
         }
         mind_tick(asleep, company, net.time_synced);
-        {
-            mind_state_t ms;
-            mind_get(&ms);
-            apply_stage((int)ms.stage);
-        }
 
         /* manual override from the web page */
         portENTER_CRITICAL(&s_lock);
