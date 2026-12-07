@@ -15,6 +15,7 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static volatile button_event_t s_event;
 static volatile int64_t s_down_us;      /* 0 = not pressed */
 static volatile int64_t s_short_us;     /* release time of a short press waiting for a second one */
+static volatile uint8_t s_holds;        /* hold events already reported for the current press */
 
 static void IRAM_ATTR on_edge(void *arg)
 {
@@ -28,7 +29,9 @@ static void IRAM_ATTR on_edge(void *arg)
         const int64_t held = now - s_down_us;
         s_down_us = 0;
         portENTER_CRITICAL_ISR(&s_lock);
-        if (held >= BUTTON_LONG_MS * 1000LL) {
+        if (s_holds) {
+            s_holds = 0;            /* a hold was already reported: the release is silent */
+        } else if (held >= BUTTON_LONG_MS * 1000LL) {
             s_event = BUTTON_LONG;
             s_short_us = 0;
         } else if (held >= DEBOUNCE_US) {
@@ -67,6 +70,16 @@ button_event_t button_take_event(void)
     if (e == BUTTON_NONE && s_short_us != 0 && now - s_short_us > BUTTON_DOUBLE_MS * 1000LL) {
         e = BUTTON_SHORT;
         s_short_us = 0;
+    }
+    if (e == BUTTON_NONE && s_down_us != 0) {
+        const int64_t held = now - s_down_us;
+        if (held >= BUTTON_QR_MS * 1000LL && s_holds < 2) {
+            e = BUTTON_HOLD_QR;
+            s_holds = 2;
+        } else if (held >= BUTTON_STATS_MS * 1000LL && s_holds < 1) {
+            e = BUTTON_HOLD_STATS;
+            s_holds = 1;
+        }
     }
     portEXIT_CRITICAL(&s_lock);
     return e;

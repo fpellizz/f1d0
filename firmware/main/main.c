@@ -22,6 +22,7 @@
 #include "rainbow.h"
 #include "phone_wifi.h"
 #include "mind.h"
+#include "panel.h"
 #include "led.h"
 #include "net.h"
 #include "radar.h"
@@ -58,7 +59,9 @@ static const char *TAG = "f1d0";
 #define INFO_EVERY_MS   60000   /* idle: glance at the clock/weather screen ... */
 #define INFO_LEN_MS     5000    /* ... for this long */
 #define INFO_LONG_MS    8000    /* long press / web request */
-#define SETUP_EVERY_MS  20000   /* setup AP on: show the Wi-Fi hints more often */
+#define SETUP_EVERY_MS  20000   /* setup AP on: face shown this long between the QR codes */
+#define STATS_MS        15000   /* 5 s hold: stats card */
+#define QR_MS           25000   /* 10 s hold / setup AP: each QR code */
 #define BRIGHT_ASLEEP   8
 
 /* ---- state shared with other tasks (web server) ---- */
@@ -178,6 +181,22 @@ static void apply_zzz(bool on)
     }
 }
 
+static void apply_panel(panel_t panel, bool refresh)
+{
+    static panel_t shown = PANEL_NONE;
+    if ((panel != shown || (refresh && panel == PANEL_STATS)) && lvgl_port_lock(0)) {
+        if (panel != shown) {
+            static const char *const NAMES[] = {"none", "stats", "qr wifi", "qr web"};
+            ESP_LOGI(TAG, "panel=%s", NAMES[panel]);
+            panel_show(panel);
+            shown = panel;
+        } else {
+            panel_refresh();
+        }
+        lvgl_port_unlock();
+    }
+}
+
 static void apply_rainbow(bool show)
 {
     static bool shown;
@@ -254,6 +273,8 @@ static void behaviour_loop(void)
     bool phone_ever = false;
     uint32_t nap_blocked_until = 0;
     face_scene_t pending_scene = FACE_SCENE_NONE;
+    panel_t panel = PANEL_NONE;
+    uint32_t panel_until = 0;
     bool celebrate_pending = false;
     uint32_t next_fidget = last_seen + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
     uint32_t fidget_until = 0;
@@ -285,9 +306,33 @@ static void behaviour_loop(void)
             s_poke = BUTTON_NONE;
             portEXIT_CRITICAL(&s_lock);
         }
+        static const char *const BTN_NAMES[] = {"none", "short", "long", "double", "hold 5 s", "hold 10 s"};
         if (btn != BUTTON_NONE) {
-            ESP_LOGI(TAG, "button %s%s", btn == BUTTON_LONG ? "long" : btn == BUTTON_DOUBLE ? "double" : "short", asleep ? " (wake-up)" : "");
+            ESP_LOGI(TAG, "button %s%s", BTN_NAMES[btn], asleep ? " (wake-up)" : "");
             last_button = now;
+        }
+        const bool pressed = btn != BUTTON_NONE;    /* any use of the button counts as presence */
+
+        /* full-screen panels: 5 s hold = stats, 10 s hold = QR codes; any press closes them */
+        if (btn == BUTTON_HOLD_STATS) {
+            panel = PANEL_STATS;
+            panel_until = now + STATS_MS;
+            btn = BUTTON_NONE;
+        } else if (btn == BUTTON_HOLD_QR) {
+            panel = net.ap_on ? PANEL_QR_WIFI : PANEL_QR_WEB;
+            panel_until = now + QR_MS;
+            btn = BUTTON_NONE;
+        } else if (btn != BUTTON_NONE && panel != PANEL_NONE) {
+            panel = PANEL_NONE;
+            btn = BUTTON_NONE;
+        }
+        if (panel != PANEL_NONE && (int32_t)(now - panel_until) >= 0) {
+            if (panel == PANEL_QR_WIFI) {
+                panel = PANEL_QR_WEB;               /* then the web page */
+                panel_until = now + QR_MS;
+            } else {
+                panel = PANEL_NONE;
+            }
         }
         ble_presence_t ble;
         ble_presence_get(&ble);
@@ -308,7 +353,7 @@ static void behaviour_loop(void)
                 mind_event(MIND_EV_LEFT, 0);
             }
         }
-        bool present = btn != BUTTON_NONE || phone_near;
+        bool present = pressed || phone_near;
         bool close = false;
 #if F1D0_HAS_RADAR
         radar_data_t d;
@@ -322,7 +367,7 @@ static void behaviour_loop(void)
 #endif
         const bool company = present;      /* before the night masking: affection still grows */
         /* at night only the button counts */
-        if (night && btn == BUTTON_NONE) {
+        if (night && !pressed) {
             present = false;
         }
 
@@ -342,7 +387,7 @@ static void behaviour_loop(void)
             last_seen = now;
         }
         /* someone around does not end a nap: only the button does (or being rested) */
-        const bool wake_by_presence = present && (btn != BUTTON_NONE || sleep_reason != SLEEP_NAP);
+        const bool wake_by_presence = present && (pressed || sleep_reason != SLEEP_NAP);
         const bool nap_done = asleep && sleep_reason == SLEEP_NAP && mind_nap_over();
         if (asleep && (wake_by_presence || nap_done)) {
             const bool morning = sleep_reason == SLEEP_NIGHT && !night;
@@ -494,7 +539,7 @@ static void behaviour_loop(void)
         if (pending_scene != FACE_SCENE_NONE) {
             if (asleep || manual != FACE_MOOD_COUNT) {
                 pending_scene = FACE_SCENE_NONE;
-            } else if (mood == FACE_MOOD_IDLE && !info_requested && !face_scene_active()) {
+            } else if (mood == FACE_MOOD_IDLE && !info_requested && panel == PANEL_NONE && !face_scene_active()) {
                 start_scene(pending_scene);
                 pending_scene = FACE_SCENE_NONE;
             }
@@ -502,11 +547,19 @@ static void behaviour_loop(void)
 
         /* info screen */
         bool show_info = info_requested;
-        /* the setup AP credentials are always shown: they are needed to reach the page */
-        if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) && !face_scene_active() &&
-            (int32_t)(now - next_info) >= 0) {
-            app_show_info(INFO_LEN_MS);
-            next_info = now + (net.ap_on ? SETUP_EVERY_MS : INFO_EVERY_MS);
+        /* the setup AP credentials are always shown: they are needed to reach the page.
+         * First boot (no home network saved): the QR codes cycle on their own. Home network
+         * saved but out of reach: the info screen shows the AP, the QR codes need the 10 s hold. */
+        if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) &&
+            !face_scene_active() && panel == PANEL_NONE && (int32_t)(now - next_info) >= 0) {
+            if (net.ap_on && net.state == NET_SETUP) {
+                panel = PANEL_QR_WIFI;
+                panel_until = now + QR_MS;
+                next_info = now + 2 * QR_MS + SETUP_EVERY_MS;
+            } else {
+                app_show_info(INFO_LEN_MS);
+                next_info = now + INFO_EVERY_MS;
+            }
         }
         const bool refresh = now - last_info_refresh >= 1000;
         if (refresh) {
@@ -523,7 +576,8 @@ static void behaviour_loop(void)
         apply_rainbow(rainbow_on);
 
         /* backlight */
-        const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info;
+        apply_panel(panel, refresh);
+        const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info && panel == PANEL_NONE;
         apply_brightness(dim ? BRIGHT_ASLEEP : cfg.brightness);
         apply_zzz(dim);
 
@@ -651,6 +705,7 @@ void app_main(void)
         face_create(scr);
         rainbow_create(scr);    /* above the face, below the info screen */
         info_create(scr);
+        panel_create(scr);      /* on top of everything */
         lvgl_port_unlock();
     }
 

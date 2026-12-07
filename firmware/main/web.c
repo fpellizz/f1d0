@@ -159,7 +159,8 @@ static esp_err_t status_get(httpd_req_t *req)
     mind_personality_text(traits, sizeof(traits));
     app_get_status(&app);
 
-    char ssid[72], place[72], tz[104], time_s[24] = "";
+    char ssid[72], place[72], tz[104], name[56], time_s[24] = "";
+    json_str(name, sizeof(name), cfg.name);
     json_str(ssid, sizeof(ssid), cfg.ssid);
     json_str(place, sizeof(place), cfg.place);
     json_str(tz, sizeof(tz), cfg.tz);
@@ -180,7 +181,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
              "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
-             "\"cfg\":{\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"cfg\":{\"name\":%s,\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
@@ -192,7 +193,7 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -274,6 +275,19 @@ static esp_err_t config_post(httpd_req_t *req)
     }
     if (field("place", v, sizeof(v))) {
         strlcpy(c.place, v, sizeof(c.place));
+    }
+    if (field("name", v, sizeof(v))) {
+        /* printable ASCII only: the display fonts have no accented letters */
+        size_t n = 0;
+        for (const char *p = v; *p && n + 1 < sizeof(c.name); p++) {
+            if (*p >= 0x20 && *p < 0x7F) {
+                c.name[n++] = *p;
+            }
+        }
+        c.name[n] = '\0';
+        if (!n) {
+            strcpy(c.name, "F1d0");
+        }
     }
     char lat[24], lon[24];
     if (field("lat", lat, sizeof(lat)) && field("lon", lon, sizeof(lon))) {
@@ -402,7 +416,7 @@ static esp_err_t diary_get(httpd_req_t *req)
     return httpd_resp_sendstr_chunk(req, NULL);
 }
 
-/* action=pet|play: same as a short / double press; yawn|stretch|look|fly: play a scene */
+/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly: scene */
 static esp_err_t act_post(httpd_req_t *req)
 {
     ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad act request");
@@ -414,6 +428,10 @@ static esp_err_t act_post(httpd_req_t *req)
         app_poke(BUTTON_SHORT);
     } else if (strcmp(action, "play") == 0) {
         app_poke(BUTTON_DOUBLE);
+    } else if (strcmp(action, "stats") == 0) {
+        app_poke(BUTTON_HOLD_STATS);
+    } else if (strcmp(action, "qr") == 0) {
+        app_poke(BUTTON_HOLD_QR);
     } else if (strcmp(action, "yawn") == 0) {
         app_play_scene(FACE_SCENE_YAWN);
     } else if (strcmp(action, "stretch") == 0) {

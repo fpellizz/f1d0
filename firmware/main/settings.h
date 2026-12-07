@@ -10,6 +10,7 @@ typedef struct {
     char pass[65];
     char tz[48];            /* POSIX TZ string, e.g. "CET-1CEST,M3.5.0,M10.5.0/3" */
     char place[32];         /* label only, shown on the info screen */
+    char name[24];          /* the pet's name (ASCII: the display fonts have no accents) */
     bool has_location;
     float lat;
     float lon;
