@@ -37,9 +37,12 @@ small{color:var(--mut)}
 <h2>Come sta</h2>
 <div id="needs"></div>
 <small id="petinfo"></small>
+<div class="kv" id="charkv" style="margin-top:8px"></div>
 <div class="row" style="margin-top:10px"><button class="pri" onclick="act('pet')">Accarezza</button><button class="pri" onclick="act('play')">Gioca</button></div>
 <div class="row" style="margin-top:8px"><button onclick="act('yawn')">Sbadiglio</button><button onclick="act('stretch')">Stiracchiata</button><button onclick="act('look')">Si guarda in giro</button><button onclick="act('fly')">Moscerino</button></div>
 <small>Le scene partono solo se è sveglio e senza umore forzato.</small>
+<h3>Ricordi</h3>
+<div class="kv" id="memkv"></div>
 <h3>Diario</h3>
 <ul id="diary"></ul>
 </section>
@@ -178,7 +181,14 @@ async function refresh(){
     ['Memoria',(s.heap/1024).toFixed(0)+' KB liberi, acceso da '+Math.floor(s.uptime_s/60)+' min'],
   ]);
   if(s.pet){$('needs').innerHTML=NEEDS.map(([k,l,c])=>'<div class="need"><span>'+l+'</span><div class="bar"><i style="width:'+s.pet[k]+'%;background:'+c+'"></i></div><span>'+s.pet[k]+'</span></div>').join('');
-    $('petinfo').textContent=(s.pet.napping?'Sta facendo un pisolino. ':s.asleep?'Dorme. ':'')+(s.pet.age_d?'Ha '+s.pet.age_d+(s.pet.age_d==1?' giorno.':' giorni.'):'È nato da poco.')}
+    $('petinfo').textContent=(s.pet.napping?'Sta facendo un pisolino. ':s.asleep?'Dorme. ':'')+'È un '+s.pet.stage+(s.pet.age_d?' di '+s.pet.age_d+(s.pet.age_d==1?' giorno.':' giorni.'):' nato da poco.');
+    const T=['Vivacità','Affettuosità','Sonno','Curiosità'];
+    kv($('charkv'),[['Carattere',s.pet.character]].concat(T.map((t,i)=>[t,s.pet.traits[i]+'/100'])));
+    const dur=x=>x>=86400?Math.round(x/86400)+' giorni':x>=3600?Math.round(x/3600)+' h':Math.round(x/60)+' min';
+    kv($('memkv'),[
+      ['Ci conosciamo dal',s.pet.born?new Date(s.pet.born*1000).toLocaleDateString('it-IT'):'—'],
+      ['Carezze',s.pet.pets],['Giochi',s.pet.plays],['Moscerini',s.pet.flies],['Ritorni a casa',s.pet.arrivals],
+      ['Assenza più lunga',s.pet.longest_away_s?dur(s.pet.longest_away_s):'—']]);}
   kv($('wpst'),[
     ['Telefono',s.wphone.set?(s.wphone.ip||'registrato'):'nessuno'],
     ['In casa',s.wphone.set?(s.wphone.near?'sì':'no'):'—'],

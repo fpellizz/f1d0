@@ -168,6 +168,7 @@ static void apply_layout(void)
         lv_obj_align(s_heart[i], LV_ALIGN_CENTER, x, y - s_beat);
     }
     lv_obj_align(s_mouth, LV_ALIGN_CENTER, s_gaze_x, s_mouth_y + s_gaze_y);
+
 }
 
 /* var points to one of the state variables above */
@@ -690,3 +691,4 @@ void face_set_zzz(bool on)
         lv_anim_start(&a);
     }
 }
+

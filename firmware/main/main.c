@@ -148,6 +148,14 @@ static void apply_info(bool show, bool refresh)
     portEXIT_CRITICAL(&s_lock);
 }
 
+/* long absence: after the greeting, hearts and then the rainbow (like a petting) */
+static void big_welcome(bool *petting, uint32_t *pet_until, uint32_t now)
+{
+    *petting = true;
+    *pet_until = now + GREET_MS + PET_MS;
+    ESP_LOGI(TAG, "big welcome");
+}
+
 static void start_scene(face_scene_t scene)
 {
     if (lvgl_port_lock(0)) {
@@ -246,6 +254,7 @@ static void behaviour_loop(void)
     bool phone_ever = false;
     uint32_t nap_blocked_until = 0;
     face_scene_t pending_scene = FACE_SCENE_NONE;
+    bool celebrate_pending = false;
     uint32_t next_fidget = last_seen + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
     uint32_t fidget_until = 0;
     face_mood_t fidget = FACE_MOOD_IDLE;
@@ -286,11 +295,13 @@ static void behaviour_loop(void)
         phone_wifi_get(&wp);
         const bool phone_near = ble.near || wp.near;     /* Bluetooth or home Wi-Fi */
         const bool phone_arrived = phone_near && !phone_was_near;
+        int32_t arrived_away_s = -1;
         if (phone_near != phone_was_near) {
             ESP_LOGI(TAG, "phone %s (ble %d, wifi %d)", phone_near ? "near" : "gone", ble.near, wp.near);
             phone_was_near = phone_near;
             if (phone_near) {
-                mind_event(MIND_EV_ARRIVAL, phone_ever ? (int32_t)((now - phone_left_at) / 1000) : -1);
+                arrived_away_s = phone_ever ? (int32_t)((now - phone_left_at) / 1000) : -1;
+                mind_event(MIND_EV_ARRIVAL, arrived_away_s);
                 phone_ever = true;
             } else {
                 phone_left_at = now;
@@ -346,7 +357,9 @@ static void behaviour_loop(void)
             greeting = true;
             greet_start = now;
             next_fidget = now + rand_range(FIDGET_MIN_MS, FIDGET_MAX_MS);
-            if (morning || sleep_reason == SLEEP_NAP) {
+            if (phone_arrived && mind_big_welcome(arrived_away_s)) {
+                big_welcome(&petting, &pet_until, now);
+            } else if (morning || sleep_reason == SLEEP_NAP) {
                 greeting = false;                   /* stretches instead of the surprised greeting */
                 pending_scene = FACE_SCENE_STRETCH;
             }
@@ -365,6 +378,9 @@ static void behaviour_loop(void)
         } else if (!asleep && present && phone_arrived && !greeting) {
             greeting = true;
             greet_start = now - SURPRISE_MS;        /* already awake: just the happy part */
+            if (mind_big_welcome(arrived_away_s)) {
+                big_welcome(&petting, &pet_until, now);
+            }
         } else if (!asleep) {
             sleep_reason_t why = SLEEP_NONE;
             if (night && now - last_button > NIGHT_WAKE_MS) {
@@ -424,6 +440,15 @@ static void behaviour_loop(void)
                 fidget_until = now + FIDGET_LEN_MS;
             }
             last_weather = w.kind;
+        }
+
+        if (mind_take_celebration()) {
+            celebrate_pending = true;
+        }
+        if (celebrate_pending && !asleep && !greeting && !petting && manual == FACE_MOOD_COUNT &&
+            (int32_t)(rainbow_until - now) <= 0) {
+            celebrate_pending = false;              /* milestone: a rainbow */
+            rainbow_until = now + RAINBOW_MS;
         }
 
         /* mood */
