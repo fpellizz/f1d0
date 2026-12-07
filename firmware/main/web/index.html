@@ -33,7 +33,8 @@ section{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12p
 .sub{color:var(--mut);font-size:14px}
 .pill{display:inline-block;background:var(--card2);border-radius:99px;padding:2px 10px;font-size:13px;margin:2px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.g2 button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:11px 4px}
+@media(max-width:380px){.g2 button{font-size:14px}}
 button{background:var(--card2);color:var(--fg);border:0;border-radius:10px;padding:11px 8px;font:inherit;cursor:pointer;min-height:44px}
 button:active{filter:brightness(1.4)}
 button:disabled{opacity:.5}
@@ -56,7 +57,8 @@ small,.hint{color:var(--mut);font-size:13px}
 .tile{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}
 .tile b{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px}.tile span{font-size:22px}.tile strong{display:block;font-size:18px}
 .an{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.an button{padding:8px 2px;font-size:13px}.an button span{display:block;font-size:34px;line-height:1.2}
+.an button{padding:8px 2px;font-size:13px}
+.mg button{padding:8px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mg button span{display:block;font-size:26px;line-height:1.2}.an button span{display:block;font-size:34px;line-height:1.2}
 #diary{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--card2)}
 #diary li{position:relative;padding:0 0 12px 12px}
 #diary li:before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
@@ -85,154 +87,159 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 </section>
 
 <section>
-<h2>Come sta</h2>
+<h2 data-i18n="h_how"></h2>
 <div id="needs"></div>
 </section>
 
 <section>
-<h2>Coccole</h2>
-<div class="g2"><button class="pri big" onclick="act('pet')">💜 Accarezza</button><button class="pri big" onclick="act('play')">🎾 Gioca</button></div>
-<h3>Scene</h3>
+<h2 data-i18n="h_cuddle"></h2>
+<div class="g2"><button class="pri big" onclick="act('pet')" data-i18n="b_pet"></button><button class="pri big" onclick="act('play')" data-i18n="b_play"></button></div>
+<h3 data-i18n="h_scenes"></h3>
 <div class="g2">
-<button onclick="act('yawn')">🥱 Sbadiglio</button><button onclick="act('stretch')">🙆 Stiracchiata</button>
-<button onclick="act('look')">👀 Si guarda in giro</button><button onclick="act('fly')">🪰 Moscerino</button>
+<button onclick="act('yawn')" data-i18n="b_yawn"></button><button onclick="act('stretch')" data-i18n="b_stretch"></button>
+<button onclick="act('look')" data-i18n="b_look"></button><button onclick="act('fly')" data-i18n="b_fly"></button>
 </div>
-<small>Le scene partono solo se è sveglio e senza umore forzato.</small>
-<h3>Sul display</h3>
-<div class="g2"><button onclick="act('stats')">📋 Scheda sul display</button><button onclick="act('qr')">▦ QR sul display</button></div>
-<div class="row"><button onclick="post('/api/info','').then(r=>r&&toast('Ora e meteo sul display'))">🕒 Mostra ora e meteo</button></div>
+<small data-i18n="n_scenes"></small>
+<h3 data-i18n="h_ondisp"></h3>
+<div class="g2"><button onclick="act('stats')" data-i18n="b_stats"></button><button onclick="act('qr')" data-i18n="b_qr"></button></div>
+<div class="row"><button onclick="post('/api/info','').then(r=>r&&toast(t('t_time')))" data-i18n="b_time"></button></div>
 </section>
 
 <section>
-<h2>Umore</h2>
-<div class="grid" id="moods"></div>
+<h2 data-i18n="h_mood"></h2>
+<div class="grid mg" id="moods"></div>
 <div class="row">
-<select id="dur" aria-label="Durata umore"><option value="10000">per 10 s</option><option value="60000">per 1 min</option><option value="0">finché non torno ad auto</option></select>
-<button onclick="mood('auto')" style="flex:0 0 90px">Auto</button>
+<select id="dur" data-i18n-aria="al_dur"><option value="10000" data-i18n="o_10s"></option><option value="60000" data-i18n="o_1m"></option><option value="0" data-i18n="o_auto"></option></select>
+<button onclick="mood('auto')" style="flex:0 0 90px" data-i18n="b_auto"></button>
 </div>
 </section>
 </div>
 
 <div id="t-memories" class="tab">
 <section class="hero">
-<div class="sub">Insieme da</div>
+<div class="sub" data-i18n="together"></div>
 <h1 id="mdays">—</h1>
 <div class="sub" id="mstage"></div>
 </section>
 <section>
-<h2>Ricordi</h2>
+<h2 data-i18n="h_mem"></h2>
 <div class="g3" id="tiles"></div>
 </section>
 <section>
-<h2>Carattere</h2>
+<h2 data-i18n="h_char"></h2>
 <div class="sub" id="mchar" style="margin-bottom:6px"></div>
 <div id="traits"></div>
 </section>
 <section>
-<h2>Diario</h2>
+<h2 data-i18n="h_diary"></h2>
 <ul id="diary"></ul>
 </section>
 </div>
 
 <div id="t-settings" class="tab">
-<div class="banner" id="setupban" hidden><b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>.</div>
+<div class="banner" id="setupban" hidden data-i18n-h="setup"></div>
 
 <section>
-<h2>Il cucciolo</h2>
-<label for="pname">Nome (solo lettere senza accenti, max 23)</label>
-<div class="row"><input id="pname" maxlength="23" autocomplete="off"><button style="flex:0 0 110px" class="pri" onclick="save({name:$('pname').value})">Salva</button></div>
-<h3>Che animale è?</h3>
+<h2>Lingua / Language</h2>
+<select id="lang" aria-label="Lingua / Language" onchange="setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option></select>
+</section>
+
+<section>
+<h2 data-i18n="h_pet"></h2>
+<label for="pname" data-i18n="l_name"></label>
+<div class="row"><input id="pname" maxlength="23" autocomplete="off"><button style="flex:0 0 110px" class="pri" data-i18n="b_save" onclick="save({name:$('pname').value})"></button></div>
+<h3 data-i18n="h_animal"></h3>
 <div class="an" id="animals"></div>
 </section>
 
 <section>
-<h2>Display e LED</h2>
-<label for="bright">Luminosità: <b id="bv"></b>%</label>
+<h2 data-i18n="h_disp"></h2>
+<label for="bright"><span data-i18n="l_bright"></span> <b id="bv"></b>%</label>
 <input type="range" id="bright" min="5" max="100" onchange="save({bright:this.value})" oninput="$('bv').textContent=this.value">
-<label class="ck"><input type="checkbox" id="ia" onchange="save({info_auto:this.checked?1:0})"> Mostra ogni minuto ora, data e meteo</label>
-<small>Con il tasto lungo la schermata si apre comunque.</small>
-<label class="ck"><input type="checkbox" id="lo" onchange="save({led_on:this.checked?1:0})"> LED sotto il display (segue la faccia)</label>
-<label class="ck"><input type="checkbox" id="ln" onchange="save({led_night:this.checked?1:0})"> Quando dorme il LED «respira»</label>
+<label class="ck"><input type="checkbox" id="ia" onchange="save({info_auto:this.checked?1:0})"> <span data-i18n="c_info"></span></label>
+<small data-i18n="n_info"></small>
+<label class="ck"><input type="checkbox" id="lo" onchange="save({led_on:this.checked?1:0})"> <span data-i18n="c_led"></span></label>
+<label class="ck"><input type="checkbox" id="ln" onchange="save({led_night:this.checked?1:0})"> <span data-i18n="c_ledn"></span></label>
 </section>
 
 <section>
-<h2>Notte</h2>
-<small>Di notte dorme e non si fa svegliare dal telefono. Stessa ora = notte disattivata.</small>
-<div class="row"><div><label for="nf">Dalle</label><input type="number" id="nf" min="0" max="23"></div><div><label for="nt">Alle</label><input type="number" id="nt" min="0" max="23"></div></div>
-<div class="row"><button class="pri" onclick="save({night_from:$('nf').value,night_to:$('nt').value})">Salva notte</button></div>
+<h2 data-i18n="h_night"></h2>
+<small data-i18n="n_night"></small>
+<div class="row"><div><label for="nf" data-i18n="l_from"></label><input type="number" id="nf" min="0" max="23"></div><div><label for="nt" data-i18n="l_to"></label><input type="number" id="nt" min="0" max="23"></div></div>
+<div class="row"><button class="pri" data-i18n="b_savenight" onclick="save({night_from:$('nf').value,night_to:$('nt').value})"></button></div>
 </section>
 
 <section>
-<h2>Luogo e fuso</h2>
-<label for="city">Cerca città (usa internet del telefono)</label>
-<div class="row"><input id="city" placeholder="es. Padova"><button style="flex:0 0 90px" onclick="geo()">Cerca</button></div>
-<select id="geores" aria-label="Risultati" style="display:none;margin-top:8px" onchange="pick()"></select>
-<label for="place">Nome mostrato</label><input id="place" maxlength="31">
-<div class="row"><div><label for="lat">Latitudine</label><input id="lat"></div><div><label for="lon">Longitudine</label><input id="lon"></div></div>
-<label for="tzsel">Fuso orario</label>
+<h2 data-i18n="h_place"></h2>
+<label for="city" data-i18n="l_city"></label>
+<div class="row"><input id="city" data-i18n-ph="p_city"><button style="flex:0 0 90px" data-i18n="b_search" onclick="geo()"></button></div>
+<select id="geores" data-i18n-aria="al_res" style="display:none;margin-top:8px" onchange="pick()"></select>
+<label for="place" data-i18n="l_place"></label><input id="place" maxlength="31">
+<div class="row"><div><label for="lat" data-i18n="l_lat"></label><input id="lat"></div><div><label for="lon" data-i18n="l_lon"></label><input id="lon"></div></div>
+<label for="tzsel" data-i18n="l_tz"></label>
 <select id="tzsel" onchange="if(this.value){$('tz').value=this.value}">
-<option value="">— preset —</option>
-<option value="CET-1CEST,M3.5.0,M10.5.0/3">Europa centrale (Roma)</option>
-<option value="GMT0BST,M3.5.0/1,M10.5.0">Regno Unito</option>
-<option value="EET-2EEST,M3.5.0/3,M10.5.0/4">Europa orientale</option>
-<option value="EST5EDT,M3.2.0,M11.1.0">USA Est</option>
-<option value="PST8PDT,M3.2.0,M11.1.0">USA Ovest</option>
+<option value="" data-i18n="o_preset"></option>
+<option value="CET-1CEST,M3.5.0,M10.5.0/3" data-i18n="tz_ce"></option>
+<option value="GMT0BST,M3.5.0/1,M10.5.0" data-i18n="tz_uk"></option>
+<option value="EET-2EEST,M3.5.0/3,M10.5.0/4" data-i18n="tz_ee"></option>
+<option value="EST5EDT,M3.2.0,M11.1.0" data-i18n="tz_use"></option>
+<option value="PST8PDT,M3.2.0,M11.1.0" data-i18n="tz_usw"></option>
 <option value="UTC0">UTC</option>
 </select>
-<label for="tz">Stringa POSIX TZ</label><input id="tz">
-<div class="row"><button class="pri" onclick="save({place:$('place').value,lat:$('lat').value,lon:$('lon').value,tz:$('tz').value})">Salva luogo e fuso</button></div>
+<label for="tz" data-i18n="l_posix"></label><input id="tz">
+<div class="row"><button class="pri" onclick="save({place:$('place').value,lat:$('lat').value,lon:$('lon').value,tz:$('tz').value})" data-i18n="b_saveplace"></button></div>
 </section>
 
 <section>
-<h2>Telefono</h2>
-<small>F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.</small>
+<h2 data-i18n="h_phone"></h2>
+<small data-i18n-h="n_phone"></small>
 <h3>Bluetooth</h3>
 <div class="kv" id="blest"></div>
-<p><small>Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l'abbinamento.</small></p>
-<div class="row"><button class="pri" onclick="ble('pair')">Accoppia</button><button onclick="if(confirm('Dimenticare tutti i telefoni?'))ble('forget')">Dimentica</button></div>
+<p><small data-i18n-h="n_pair"></small></p>
+<div class="row"><button class="pri" data-i18n="b_pair" onclick="ble('pair')"></button><button data-i18n="b_forget" onclick="if(confirm(t('q_phones')))ble('forget')"></button></div>
 <h3>Wi-Fi</h3>
 <div class="kv" id="wpst"></div>
-<p><small>Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.</small></p>
-<div class="row"><button class="pri" onclick="phone('this')">Questo è il mio telefono</button><button onclick="if(confirm('Dimenticare il telefono Wi-Fi?'))phone('forget')">Dimentica</button></div>
+<p><small data-i18n-h="n_wphone"></small></p>
+<div class="row"><button class="pri" data-i18n="b_thisphone" onclick="phone('this')"></button><button data-i18n="b_forget" onclick="if(confirm(t('q_wphone')))phone('forget')"></button></div>
 </section>
 
 <section id="wifisec">
-<h2>Rete Wi-Fi</h2>
-<h3 style="margin-top:0">Reti salvate <small id="netcnt"></small></h3>
-<div id="saved"><small>Caricamento…</small></div>
-<small>Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.</small>
-<h3>Aggiungi o cambia rete</h3>
-<button id="scanb" onclick="scan()" style="width:100%">Cerca reti</button>
-<select id="nets" aria-label="Reti trovate" style="display:none;margin-top:8px" onchange="pickNet()"></select>
-<small>Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.</small>
-<label for="ssid">Rete (SSID)</label><input id="ssid" maxlength="32" autocomplete="off" oninput="updPass()">
-<label for="pass">Password</label><input id="pass" type="password" maxlength="64" placeholder="password" autocomplete="new-password">
-<label class="ck"><input type="checkbox" id="nopass"> rete aperta (senza password)</label>
-<small>Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.</small>
-<div class="row"><button class="pri" onclick="wifi()">Salva e riavvia</button></div>
+<h2 data-i18n="h_wifi"></h2>
+<h3 style="margin-top:0"><span data-i18n="h_saved"></span> <small id="netcnt"></small></h3>
+<div id="saved"><small data-i18n="loading"></small></div>
+<small data-i18n="n_vault"></small>
+<h3 data-i18n="h_addnet"></h3>
+<button id="scanb" onclick="scan()" style="width:100%" data-i18n="b_scan"></button>
+<select id="nets" data-i18n-aria="al_nets" style="display:none;margin-top:8px" onchange="pickNet()"></select>
+<small data-i18n="n_24"></small>
+<label for="ssid" data-i18n="l_ssid"></label><input id="ssid" maxlength="32" autocomplete="off" oninput="updPass()">
+<label for="pass" data-i18n="l_pass"></label><input id="pass" type="password" maxlength="64" autocomplete="new-password">
+<label class="ck"><input type="checkbox" id="nopass"> <span data-i18n="c_open"></span></label>
+<small data-i18n="n_reboot"></small>
+<div class="row"><button class="pri" data-i18n="b_saverb" onclick="wifi()"></button></div>
 </section>
 </div>
 
 <div id="t-info" class="tab">
 <section>
-<h2>Versione</h2>
-<div class="kv" id="verkv"><span>Caricamento…</span><span></span></div>
+<h2 data-i18n="h_ver"></h2>
+<div class="kv" id="verkv"><span data-i18n="loading"></span><span></span></div>
 </section>
 <section>
-<h2>Rete</h2>
+<h2 data-i18n="h_net"></h2>
 <div class="kv" id="netkv"></div>
 </section>
 <section>
-<h2>Sistema</h2>
+<h2 data-i18n="h_sys"></h2>
 <div class="kv" id="syskv"></div>
 </section>
 <section>
-<h2>Ora e meteo</h2>
+<h2 data-i18n="h_wx"></h2>
 <div class="kv" id="wxkv"></div>
 </section>
 <section>
-<h2>Aggiungi alla schermata Home</h2>
-<p class="hint"><b>Android</b>: menu ⋮ del browser → «Aggiungi a schermata Home».<br><b>iPhone</b>: Condividi → «Aggiungi a Home».</p>
+<h2 data-i18n="h_a2hs"></h2>
+<p class="hint" data-i18n-h="n_a2hs"></p>
 </section>
 <footer id="foot">F1d0</footer>
 </div>
@@ -240,61 +247,216 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 </main>
 
 <nav>
-<a href="#home" data-t="home"><b>🐾</b>Cucciolo</a>
-<a href="#memories" data-t="memories"><b>📖</b>Ricordi</a>
-<a href="#settings" data-t="settings"><b>⚙️</b>Impostazioni</a>
-<a href="#info" data-t="info"><b>ℹ️</b>Info</a>
+<a href="#home" data-t="home"><b>🐾</b><span data-i18n="n_home"></span></a>
+<a href="#memories" data-t="memories"><b>📖</b><span data-i18n="n_mem"></span></a>
+<a href="#settings" data-t="settings"><b>⚙️</b><span data-i18n="n_set"></span></a>
+<a href="#info" data-t="info"><b>ℹ️</b><span data-i18n="n_info2"></span></a>
 </nav>
 <div id="toast" role="status"></div>
 
 <script>
 const $=id=>document.getElementById(id);
-const MOODS={idle:['😐','tranquillo'],happy:['😊','contento'],surprised:['😮','sorpreso'],sleepy:['😴','assonnato'],angry:['😠','arrabbiato'],sad:['😢','triste'],wink:['😉','ammicca'],suspicious:['🤨','sospettoso'],love:['😍','innamorato']};
-const NEEDS=[['energy','Energia','var(--en)'],['affection','Affetto','var(--af)'],['fun','Divertimento','var(--fu)']];
+// ---- i18n: Italian is the canonical wording; {0},{1} are positional arguments ----
+const T={it:{
+n_home:'Cucciolo',n_mem:'Ricordi',n_set:'Impostazioni',n_info2:'Info',
+h_how:'Come sta',h_cuddle:'Coccole',h_scenes:'Scene',h_ondisp:'Sul display',h_mood:'Umore',
+b_pet:'💜 Accarezza',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'🙆 Stiracchiata',b_look:'👀 Guarda in giro',b_fly:'🪰 Moscerino',
+b_stats:'📋 Scheda',b_qr:'▦ QR code',b_time:'🕒 Mostra ora e meteo',n_scenes:'Le scene partono solo se è sveglio e senza umore forzato.',
+t_time:'Ora e meteo sul display',al_dur:'Durata umore',o_10s:'per 10 s',o_1m:'per 1 min',o_auto:'finché non torno ad auto',b_auto:'Auto',
+together:'Insieme da',h_mem:'Ricordi',h_char:'Carattere',h_diary:'Diario',
+setup:'<b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>.',
+h_pet:'Il cucciolo',l_name:'Nome (solo lettere senza accenti, max 23)',b_save:'Salva',h_animal:'Che animale è?',
+h_disp:'Display e LED',l_bright:'Luminosità:',c_info:'Mostra ogni minuto ora, data e meteo',n_info:'Con il tasto lungo la schermata si apre comunque.',
+c_led:'LED sotto il display (segue la faccia)',c_ledn:'Quando dorme il LED «respira»',
+h_night:'Notte',n_night:'Di notte dorme e non si fa svegliare dal telefono. Stessa ora = notte disattivata.',l_from:'Dalle',l_to:'Alle',b_savenight:'Salva notte',
+h_place:'Luogo e fuso',l_city:'Cerca città (usa internet del telefono)',p_city:'es. Padova',b_search:'Cerca',al_res:'Risultati',l_place:'Nome mostrato',
+l_lat:'Latitudine',l_lon:'Longitudine',l_tz:'Fuso orario',o_preset:'— preset —',tz_ce:'Europa centrale (Roma)',tz_uk:'Regno Unito',tz_ee:'Europa orientale',tz_use:'USA Est',tz_usw:'USA Ovest',
+l_posix:'Stringa POSIX TZ',b_saveplace:'Salva luogo e fuso',
+h_phone:'Telefono',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
+n_pair:'Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un\'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l\'abbinamento.',
+b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni?',q_wphone:'Dimenticare il telefono Wi-Fi?',
+n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.',b_thisphone:'Questo è il mio telefono',
+h_wifi:'Rete Wi-Fi',h_saved:'Reti salvate',loading:'Caricamento…',n_vault:'Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.',
+h_addnet:'Aggiungi o cambia rete',b_scan:'Cerca reti',al_nets:'Reti trovate',n_24:'Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.',
+l_ssid:'Rete (SSID)',l_pass:'Password',c_open:'rete aperta (senza password)',n_reboot:'Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.',b_saverb:'Salva e riavvia',
+h_ver:'Versione',h_net:'Rete',h_sys:'Sistema',h_wx:'Ora e meteo',h_a2hs:'Aggiungi alla schermata Home',
+n_a2hs:'<b>Android</b>: menu ⋮ del browser → «Aggiungi a schermata Home».<br><b>iPhone</b>: Condividi → «Aggiungi a Home».',
+// moods, animals, needs, traits
+m_idle:'tranquillo',m_happy:'contento',m_surprised:'sorpreso',m_sleepy:'assonnato',m_angry:'arrabbiato',m_sad:'triste',m_wink:'ammicca',m_suspicious:'sospettoso',m_love:'innamorato',
+a_cat:'gattino',a_dog:'cagnolino',a_chick:'pulcino',a_koala:'koala',a_monkey:'scimmietta',a_bunny:'coniglietto',a_panda:'panda',a_hamster:'criceto',a_fox:'volpina',a_bear:'orsetto',a_penguin:'pinguino',a_piglet:'porcellino',
+need_energy:'Energia',need_affection:'Affetto',need_fun:'Divertimento',
+tr0:'Vivacità',tr1:'Affettuosità',tr2:'Sonno',tr3:'Curiosità',
+hi0:'vivace',hi1:'affettuoso',hi2:'dormiglione',hi3:'curioso',lo0:'pacato',lo1:'indipendente',lo2:'instancabile',lo3:'tranquillo',balanced:'equilibrato',
+st_pup:'cucciolo',st_young:'giovane',st_adult:'adulto',
+w_clear:'sereno',w_cloudy:'nuvoloso',w_fog:'nebbia',w_rain:'pioggia',w_snow:'neve',w_storm:'temporale',w_unknown:'?',
+// toasts and messages
+x_pet:'💜 Carezza!',x_play:'🎾 Si gioca!',x_stats:'Scheda sul display',x_qr:'QR sul display',x_yawn:'🥱 Sbadiglio',x_stretch:'🙆 Stiracchiata',x_look:'👀 Si guarda in giro',x_fly:'🪰 Moscerino!',x_ok:'Ok',
+e_pass:'Password richiesta: questa rete non è salvata, inseriscila',e_err:'Errore: {0}',e_inuse:'Rete in uso: collegati prima a un\'altra',e_notsaved:'Rete non salvata',e_savefail:'Salvataggio non riuscito (archivio password non disponibile?)',e_phone:'Apri la pagina dal telefono, sulla rete di casa',e_down:'Scheda non raggiungibile',
+t_saved:'Salvato',t_savedrb:'Salvato, riavvio…',t_auto:'Umore automatico',t_mood:'Umore: {0}',t_phone:'Telefono registrato',t_done:'Fatto',t_pairing:'Accoppiamento aperto per 2 minuti',
+t_needssid:'Inserisci la rete',t_needpass:'Inserisci la password (o spunta «rete aperta»)',t_scanfail:'Scansione non riuscita, riprova',t_scanning:'Cerco…',
+o_choose:'— scegli una rete ({0}) —',o_open:' (aperta)',o_savedtag:' ✓ salvata',
+nets_cnt:'({0} di {1})',nets_none:'Nessuna rete salvata.',nets_active:'in uso',b_connect:'Collega',q_connect:'Collegarsi a «{0}»? F1d0 si riavvia.',q_forgetnet:'Dimenticare «{0}»?',t_forgot:'Rete dimenticata',
+p_pass:'password',p_passsaved:'salvata: lascia vuoto',
+g_none:'Nessun risultato',g_fail:'Ricerca non disponibile: inserisci le coordinate a mano',
+// units and time
+day:'giorno',days:'giorni',ud:'g',uh:'h',umin:'min',justnow:'da poco',justborn:'nato da poco',
+sig0:'ottimo',sig1:'buono',sig2:'discreto',sig3:'debole',
+// status
+napping:' — sta facendo un pisolino',asleep:' — dorme',forced:' (umore forzato)',
+k_phone:'Telefono',k_none:'nessuno',k_reg:'registrato',k_home:'In casa',yes:'sì',no:'no',
+k_paired:'Telefoni abbinati',k_near:'Vicino',k_seen:' (visto {0} s fa)',k_pairing:'Accoppiamento',k_open:'aperto',k_closed:'chiuso',
+ns0:'in connessione',ns1:'connesso',ns2:'configurazione',k_state:'Stato',k_ap:' — AP di setup attivo',k_net:'Rete',k_sig:'Segnale',k_err:'Ultimo errore',
+k_time:'Ora',k_nosync:'non sincronizzata',k_wx:'Meteo',k_wait:'in attesa',k_noloc:'luogo non impostato',
+// memories
+k_char:'Carattere: {0}',t_since:'Ci conosciamo dal',t_pets:'Carezze',t_plays:'Giochi',t_flies:'Moscerini',t_arr:'Ritorni a casa',t_away:'Assenza più lunga',
+d_empty:'Ancora niente da raccontare.',
+// info
+k_built:'Compilato',k_up:'Acceso da',k_heap:'Memoria libera',k_heapmin:'Minimo osservato',k_reset:'Ultimo reset'
+},en:{
+n_home:'Pet',n_mem:'Memories',n_set:'Settings',n_info2:'Info',
+h_how:'How is it doing',h_cuddle:'Cuddles',h_scenes:'Scenes',h_ondisp:'On the display',h_mood:'Mood',
+b_pet:'💜 Pet',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',b_look:'👀 Look around',b_fly:'🪰 Gnat',
+b_stats:'📋 Card',b_qr:'▦ QR code',b_time:'🕒 Show time and weather',n_scenes:'Scenes only play when it is awake and no mood is forced.',
+t_time:'Time and weather on the display',al_dur:'Mood duration',o_10s:'for 10 s',o_1m:'for 1 min',o_auto:'until I go back to auto',b_auto:'Auto',
+together:'Together for',h_mem:'Memories',h_char:'Personality',h_diary:'Diary',
+setup:'<b>First setup.</b> Pick your home Wi-Fi in the «Wi-Fi network» card below, enter the password and press «Save and restart»: F1d0 will connect and the page will be at <b>http://f1d0.local</b>.',
+h_pet:'The pet',l_name:'Name (plain letters, no accents, max 23)',b_save:'Save',h_animal:'What animal is it?',
+h_disp:'Display and LED',l_bright:'Brightness:',c_info:'Show time, date and weather every minute',n_info:'A long button press opens the screen anyway.',
+c_led:'LED under the display (follows the face)',c_ledn:'LED «breathes» while asleep',
+h_night:'Night',n_night:'At night it sleeps and the phone will not wake it up. Same hour = night disabled.',l_from:'From',l_to:'To',b_savenight:'Save night',
+h_place:'Location and time zone',l_city:'Search city (uses the phone\'s internet)',p_city:'e.g. Rome',b_search:'Search',al_res:'Results',l_place:'Display name',
+l_lat:'Latitude',l_lon:'Longitude',l_tz:'Time zone',o_preset:'— preset —',tz_ce:'Central Europe (Rome)',tz_uk:'United Kingdom',tz_ee:'Eastern Europe',tz_use:'US East',tz_usw:'US West',
+l_posix:'POSIX TZ string',b_saveplace:'Save location and time zone',
+h_phone:'Phone',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
+n_pair:'Press «Pair», then within 2 minutes connect to <b>F1d0</b> from your phone with a BLE app (nRF Connect, LightBlue) and read the characteristic: the phone will ask to pair.',
+b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones?',q_wphone:'Forget the Wi-Fi phone?',
+n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, and press the button.',b_thisphone:'This is my phone',
+h_wifi:'Wi-Fi network',h_saved:'Saved networks',loading:'Loading…',n_vault:'Saved network passwords stay on F1d0, encrypted; this page never shows them.',
+h_addnet:'Add or change network',b_scan:'Scan networks',al_nets:'Networks found',n_24:'2.4 GHz networks only: the board cannot see 5 GHz ones.',
+l_ssid:'Network (SSID)',l_pass:'Password',c_open:'open network (no password)',n_reboot:'On save the board restarts and joins the new network; if it cannot within 45 s it reopens the setup Wi-Fi.',b_saverb:'Save and restart',
+h_ver:'Version',h_net:'Network',h_sys:'System',h_wx:'Time and weather',h_a2hs:'Add to Home screen',
+n_a2hs:'<b>Android</b>: browser ⋮ menu → «Add to Home screen».<br><b>iPhone</b>: Share → «Add to Home Screen».',
+m_idle:'calm',m_happy:'happy',m_surprised:'surprised',m_sleepy:'sleepy',m_angry:'angry',m_sad:'sad',m_wink:'winking',m_suspicious:'suspicious',m_love:'in love',
+a_cat:'kitten',a_dog:'puppy',a_chick:'chick',a_koala:'koala',a_monkey:'monkey',a_bunny:'bunny',a_panda:'panda',a_hamster:'hamster',a_fox:'fox',a_bear:'bear cub',a_penguin:'penguin',a_piglet:'piglet',
+need_energy:'Energy',need_affection:'Affection',need_fun:'Fun',
+tr0:'Liveliness',tr1:'Cuddliness',tr2:'Sleepiness',tr3:'Curiosity',
+hi0:'lively',hi1:'affectionate',hi2:'sleepyhead',hi3:'curious',lo0:'calm',lo1:'independent',lo2:'tireless',lo3:'laid-back',balanced:'balanced',
+st_pup:'baby',st_young:'young',st_adult:'adult',
+w_clear:'clear',w_cloudy:'cloudy',w_fog:'fog',w_rain:'rain',w_snow:'snow',w_storm:'thunderstorm',w_unknown:'?',
+x_pet:'💜 Pet!',x_play:'🎾 Playtime!',x_stats:'Card on the display',x_qr:'QR on the display',x_yawn:'🥱 Yawn',x_stretch:'🙆 Stretch',x_look:'👀 Looking around',x_fly:'🪰 Gnat!',x_ok:'Ok',
+e_pass:'Password required: this network is not saved, enter it',e_err:'Error: {0}',e_inuse:'Network in use: connect to another one first',e_notsaved:'Network not saved',e_savefail:'Save failed (password storage unavailable?)',e_phone:'Open the page from the phone, on the home network',e_down:'Board unreachable',
+t_saved:'Saved',t_savedrb:'Saved, restarting…',t_auto:'Automatic mood',t_mood:'Mood: {0}',t_phone:'Phone registered',t_done:'Done',t_pairing:'Pairing open for 2 minutes',
+t_needssid:'Enter the network',t_needpass:'Enter the password (or tick «open network»)',t_scanfail:'Scan failed, try again',t_scanning:'Scanning…',
+o_choose:'— choose a network ({0}) —',o_open:' (open)',o_savedtag:' ✓ saved',
+nets_cnt:'({0} of {1})',nets_none:'No saved networks.',nets_active:'in use',b_connect:'Connect',q_connect:'Connect to «{0}»? F1d0 will restart.',q_forgetnet:'Forget «{0}»?',t_forgot:'Network forgotten',
+p_pass:'password',p_passsaved:'saved: leave empty',
+g_none:'No results',g_fail:'Search unavailable: enter the coordinates by hand',
+day:'day',days:'days',ud:'d',uh:'h',umin:'min',justnow:'just now',justborn:'just born',
+sig0:'excellent',sig1:'good',sig2:'fair',sig3:'weak',
+napping:' — taking a nap',asleep:' — asleep',forced:' (mood forced)',
+k_phone:'Phone',k_none:'none',k_reg:'registered',k_home:'At home',yes:'yes',no:'no',
+k_paired:'Paired phones',k_near:'Nearby',k_seen:' (seen {0} s ago)',k_pairing:'Pairing',k_open:'open',k_closed:'closed',
+ns0:'connecting',ns1:'connected',ns2:'setup',k_state:'Status',k_ap:' — setup AP active',k_net:'Network',k_sig:'Signal',k_err:'Last error',
+k_time:'Time',k_nosync:'not synced',k_wx:'Weather',k_wait:'waiting',k_noloc:'location not set',
+k_char:'Personality: {0}',t_since:'Known since',t_pets:'Pets',t_plays:'Games',t_flies:'Gnats',t_arr:'Homecomings',t_away:'Longest absence',
+d_empty:'Nothing to tell yet.',
+k_built:'Built',k_up:'Uptime',k_heap:'Free memory',k_heapmin:'Lowest seen',k_reset:'Last reset'
+}};
+let lang=(()=>{try{const s=localStorage.getItem('f1d0.lang');if(s=='it'||s=='en')return s}catch(e){}return /^it/i.test(navigator.language||'')?'it':'en'})();
+const t=(k,...a)=>(T[lang][k]??T.it[k]??k).replace(/\{(\d)\}/g,(m,i)=>a[i]);
+const LOC=()=>lang=='it'?'it-IT':'en-GB';
+const nday=n=>n+' '+t(n==1?'day':'days');
+
+// Device-originated Italian strings -> English (shown as-is in Italian mode; unknown text is shown unchanged).
+const DEV={
+  'accensione':'power on','riavvio software':'software restart','crash (panic)':'crash (panic)','watchdog':'watchdog','calo di tensione':'brownout',
+  'risveglio da deep sleep':'deep sleep wake-up','reset USB':'USB reset','reset JTAG':'JTAG reset','reset esterno':'external reset','sconosciuto':'unknown',
+  'rete non trovata (solo 2.4 GHz)':'network not found (2.4 GHz only)','password errata?':'wrong password?','connessione rifiutata':'connection refused','segnale perso':'signal lost','errore Wi-Fi':'Wi-Fi error',
+  'Mi annoio...':'I\'m bored...','Mi sento un po\' solo':'I\'m feeling a bit lonely','Mi hai accarezzato':'You petted me','Abbiamo giocato!':'We played!','Sei arrivato!':'You\'re here!',
+  'Te ne sei andato':'You left','Mi sono svegliato':'I woke up','Buonanotte':'Good night','Ero stanco: pisolino':'I was tired: nap time','Non c\'era nessuno: mi sono appisolato':'Nobody was around: I dozed off',
+  'Ho inseguito un moscerino':'I chased a gnat','Oggi compio 1 giorno!':'I\'m 1 day old today!','Sono cresciuto: non sono piu\' un cucciolo':'I\'ve grown: I\'m not a baby anymore',
+  'Una settimana insieme!':'One week together!','Sono diventato adulto!':'I\'m all grown up!','Un mese insieme!':'One month together!','100 giorni insieme!':'100 days together!','Buon compleanno: un anno insieme!':'Happy birthday: one year together!'
+};
+const WK=['clear','cloudy','fog','rain','snow','storm'];
+const wkOf=lab=>WK.find(k=>T.it['w_'+k]==lab);
+const wlabel=lab=>{const k=wkOf(lab);return k?t('w_'+k):lab};
+const DEVRE=[
+  [/^Sei tornato! \(via da (\d+) (min|h)\)$/,m=>'Welcome back! (away for '+m[1]+' '+m[2]+')'],
+  [/^Finalmente! Via da (\d+) giorni$/,m=>'Finally! Away for '+m[1]+' days'],
+  [/^Il tempo e' cambiato: (.+)$/,m=>'The weather changed: '+wlabel(m[1])],
+  [/^Traguardo: (\d+) carezze!$/,m=>'Milestone: '+m[1]+' pets!'],
+  [/^Traguardo: (\d+) partite insieme!$/,m=>'Milestone: '+m[1]+' games together!'],
+  [/^Traguardo: (\d+) moscerini inseguiti$/,m=>'Milestone: '+m[1]+' gnats chased']
+];
+function dev(s){
+  if(lang=='it'||s==null)return s;
+  if(DEV[s])return DEV[s];
+  for(const [re,f] of DEVRE){const m=re.exec(s);if(m)return f(m)}
+  return s;
+}
+// Same kinds as weather.c kind_from_wmo
+function wkind(c){return c<2?'clear':c<4?'cloudy':c==45||c==48?'fog':c>=51&&c<=67?'rain':c>=71&&c<=77?'snow':c>=80&&c<=82?'rain':c==85||c==86?'snow':c>=95&&c<=99?'storm':'unknown'}
+// Same thresholds as mind.c mind_personality_text (>62 high, <38 low, otherwise omitted)
+function charText(tr){
+  const w=tr.map((v,i)=>v>62?t('hi'+i):v<38?t('lo'+i):'').filter(Boolean);
+  return w.length?w.join(', '):t('balanced');
+}
+const STAGE={cucciolo:'st_pup',giovane:'st_young',adulto:'st_adult'};
+const stage=s=>STAGE[s]?t(STAGE[s]):s;
+// Firmware HTTP error texts -> keys
+const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone']];
+
+const MOODS={idle:'😐',happy:'😊',surprised:'😮',sleepy:'😴',angry:'😠',sad:'😢',wink:'😉',suspicious:'🤨',love:'😍'};
+const NEEDS=[['energy','var(--en)'],['affection','var(--af)'],['fun','var(--fu)']];
 const TABS=['home','memories','settings','info'];
-const ANIMALS=[['cat','gattino','🐱'],['dog','cagnolino','🐶'],['chick','pulcino','🐥'],['koala','koala','🐨'],['monkey','scimmietta','🐵'],['bunny','coniglietto','🐰'],['panda','panda','🐼'],['hamster','criceto','🐹'],['fox','volpina','🦊'],['bear','orsetto','🐻'],['penguin','pinguino','🐧'],['piglet','porcellino','🐷']];
+const ANIMALS=[['cat','🐱'],['dog','🐶'],['chick','🐥'],['koala','🐨'],['monkey','🐵'],['bunny','🐰'],['panda','🐼'],['hamster','🐹'],['fox','🦊'],['bear','🐻'],['penguin','🐧'],['piglet','🐷']];
 const CAT={idle:'🐱',happy:'😸',surprised:'🙀',sleepy:'😺',angry:'😾',sad:'😿',wink:'😼',suspicious:'😼',love:'😻'};
 const MONKEY={surprised:'🙊',sad:'🙈'};
 let cfgSsid='',animal='',saved=[],scanOpen={},last=null;
+let netsData=null,scanList=null,diaryData=null,verData=null;
 const hash0=location.hash.slice(1);
 let tab='home',first=true,setup=false,ver='',busy={};
 
-function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)}
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)}
 // Single request in flight per endpoint: skip if the previous one is still pending.
 async function once(k,fn){if(busy[k])return;busy[k]=1;try{return await fn()}catch(e){}finally{busy[k]=0}}
 async function post(url,body){
   try{
     const r=await fetch(url,{method:'POST',headers:{'X-F1d0':'1','Content-Type':'application/x-www-form-urlencoded'},body});
-    if(!r.ok){const t=await r.text();toast(/password richiesta/i.test(t)?'Password richiesta: questa rete non è salvata, inseriscila':'Errore: '+t);return null}
+    if(!r.ok){const m=await r.text();const e=ERRS.find(x=>x[0].test(m));toast(e?t(e[1]):t('e_err',m));return null}
     return r.json();
-  }catch(e){toast('Scheda non raggiungibile');return null}
+  }catch(e){toast(t('e_down'));return null}
 }
 const enc=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
-async function save(o){const r=await post('/api/config',enc(o));if(r){toast(r.restart?'Salvato, riavvio…':'Salvato');refresh()}}
-function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(r=>{if(r)toast(m=='auto'?'Umore automatico':'Umore: '+MOODS[m][1]);refresh()})}
-const MSG={pet:'💜 Carezza!',play:'🎾 Si gioca!',stats:'Scheda sul display',qr:'QR sul display',yawn:'🥱 Sbadiglio',stretch:'🙆 Stiracchiata',look:'👀 Si guarda in giro',fly:'🪰 Moscerino!'};
-function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(MSG[a]||'Ok');setTimeout(()=>{refresh();if(tab=='memories')diary()},800)}})}
-function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(a=='this'?'Telefono registrato':'Fatto');refresh()})}
-function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(a=='pair'?'Accoppiamento aperto per 2 minuti':'Fatto');refresh()})}
+async function save(o){const r=await post('/api/config',enc(o));if(r){toast(t(r.restart?'t_savedrb':'t_saved'));refresh()}}
+function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(r=>{if(r)toast(m=='auto'?t('t_auto'):t('t_mood',t('m_'+m)));refresh()})}
+function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(t('x_'+a));setTimeout(()=>{refresh();if(tab=='memories')diary()},800)}})}
+function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(t(a=='this'?'t_phone':'t_done'));refresh()})}
+function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(t(a=='pair'?'t_pairing':'t_done'));refresh()})}
 function wifi(){
   const n=$('ssid').value;
-  if(!n){toast('Inserisci la rete');return}
-  if(!$('pass').value&&!$('nopass').checked&&!saved.includes(n)&&n!=cfgSsid){toast('Inserisci la password (o spunta «rete aperta»)');return}
+  if(!n){toast(t('t_needssid'));return}
+  if(!$('pass').value&&!$('nopass').checked&&!saved.includes(n)&&n!=cfgSsid){toast(t('t_needpass'));return}
   const o={ssid:$('ssid').value,pass:$('pass').value};if($('nopass').checked)o.nopass=1;
   save(o);
 }
+function renderScan(){
+  const l=scanList;if(!l)return;
+  const s=$('nets');s.textContent='';
+  const h=document.createElement('option');h.value='';h.textContent=t('o_choose',l.length);s.appendChild(h);
+  l.forEach(a=>{const o=document.createElement('option');o.value=a.ssid;
+    const bars=a.rssi>-60?'▂▄▆█':a.rssi>-70?'▂▄▆':a.rssi>-80?'▂▄':'▂';
+    scanOpen[a.ssid]=!!a.open;
+    o.textContent=a.ssid+'  '+bars+' '+a.rssi+' dBm'+(a.open?t('o_open'):'')+(saved.includes(a.ssid)?t('o_savedtag'):'');s.appendChild(o)});
+  s.style.display='block';
+}
 async function scan(){
-  const b=$('scanb');b.disabled=true;b.textContent='Cerco…';
+  const b=$('scanb');b.disabled=true;b.textContent=t('t_scanning');
   try{
     const r=await fetch('/api/scan');if(!r.ok)throw 0;
-    const l=await r.json();const s=$('nets');s.innerHTML='<option value="">— scegli una rete ('+l.length+') —</option>';
-    l.forEach(a=>{const o=document.createElement('option');o.value=a.ssid;
-      const bars=a.rssi>-60?'▂▄▆█':a.rssi>-70?'▂▄▆':a.rssi>-80?'▂▄':'▂';
-      scanOpen[a.ssid]=!!a.open;
-      o.textContent=a.ssid+'  '+bars+' '+a.rssi+' dBm'+(a.open?' (aperta)':'')+(saved.includes(a.ssid)?' ✓ salvata':'');s.appendChild(o)});
-    s.style.display='block';
-  }catch(e){toast('Scansione non riuscita, riprova')}
-  b.disabled=false;b.textContent='Cerca reti';
+    scanList=await r.json();renderScan();
+  }catch(e){toast(t('t_scanfail'))}
+  b.disabled=false;b.textContent=t('b_scan');
 }
 function pickNet(){
   const v=$('nets').value;$('ssid').value=v;$('pass').value='';
@@ -303,38 +465,39 @@ function pickNet(){
 }
 function updPass(){
   const n=$('ssid').value;
-  $('pass').placeholder=saved.includes(n)?'salvata: lascia vuoto':'password';
+  $('pass').placeholder=t(saved.includes(n)?'p_passsaved':'p_pass');
 }
-function nets(){return once('nets',async()=>{
-  const j=await (await fetch('/api/networks')).json();
+function renderNets(){
+  const j=netsData;if(!j)return;
   saved=(j.saved||[]).map(x=>x.ssid);
   const el=$('saved');el.textContent='';
-  $('netcnt').textContent='('+saved.length+' di '+j.max+')';
-  if(!saved.length){const d=document.createElement('small');d.textContent='Nessuna rete salvata.';el.appendChild(d)}
+  $('netcnt').textContent=t('nets_cnt',saved.length,j.max);
+  if(!saved.length){const d=document.createElement('small');d.textContent=t('nets_none');el.appendChild(d)}
   (j.saved||[]).forEach(x=>{
     const r=document.createElement('div'),n=document.createElement('span');r.className='net';
     n.textContent=x.ssid;r.appendChild(n);
-    if(x.active){const b=document.createElement('em');b.textContent='in uso';n.appendChild(b)}
-    else{const c=document.createElement('button');c.textContent='Collega';
-      c.onclick=()=>{if(confirm('Collegarsi a «'+x.ssid+'»? F1d0 si riavvia.'))save({ssid:x.ssid,pass:''})};r.appendChild(c)}
+    if(x.active){const b=document.createElement('em');b.textContent=t('nets_active');n.appendChild(b)}
+    else{const c=document.createElement('button');c.textContent=t('b_connect');
+      c.onclick=()=>{if(confirm(t('q_connect',x.ssid)))save({ssid:x.ssid,pass:''})};r.appendChild(c)}
     if(!x.active){/* the network in use cannot be forgotten: the next boot would need its password */
-      const f=document.createElement('button');f.textContent='Dimentica';
-      f.onclick=()=>{if(!confirm('Dimenticare «'+x.ssid+'»?'))return;
-        post('/api/networks',enc({forget:x.ssid})).then(r=>{if(r)toast('Rete dimenticata');nets()})};
+      const f=document.createElement('button');f.textContent=t('b_forget');
+      f.onclick=()=>{if(!confirm(t('q_forgetnet',x.ssid)))return;
+        post('/api/networks',enc({forget:x.ssid})).then(r=>{if(r)toast(t('t_forgot'));nets()})};
       r.appendChild(f)}
     el.appendChild(r);
   });
   updPass();
-})}
+}
+function nets(){return once('nets',async()=>{netsData=await (await fetch('/api/networks')).json();renderNets()})}
 async function geo(){
   const q=$('city').value.trim();if(!q)return;
   try{
-    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=it&name='+encodeURIComponent(q));
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language='+lang+'&name='+encodeURIComponent(q));
     const j=await r.json();const s=$('geores');s.innerHTML='';
     (j.results||[]).forEach(p=>{const o=document.createElement('option');o.value=JSON.stringify([p.name,p.latitude,p.longitude]);o.textContent=p.name+' ('+[p.admin1,p.country].filter(Boolean).join(', ')+')';s.appendChild(o)});
-    if(!s.options.length){toast('Nessun risultato');return}
+    if(!s.options.length){toast(t('g_none'));return}
     s.style.display='block';pick();
-  }catch(e){toast('Ricerca non disponibile: inserisci le coordinate a mano')}
+  }catch(e){toast(t('g_fail'))}
 }
 function pick(){const [n,la,lo]=JSON.parse($('geores').value);$('place').value=n;$('lat').value=la.toFixed(4);$('lon').value=lo.toFixed(4)}
 
@@ -343,35 +506,35 @@ function kv(id,rows){
   const el=$(id);el.textContent='';
   rows.forEach(([k,v])=>{[k,v].forEach(x=>{const s=document.createElement('span');s.textContent=x;el.appendChild(s)})});
 }
-const dur=x=>x>=86400?Math.round(x/86400)+' giorni':x>=3600?Math.round(x/3600)+' h':Math.round(x/60)+' min';
-function uptime(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+' g ':'')+(d||h?h+' h ':'')+m+' min'}
-const sig=r=>r>-60?'ottimo':r>-70?'buono':r>-80?'discreto':'debole';
+const dur=x=>x>=86400?nday(Math.round(x/86400)):x>=3600?Math.round(x/3600)+' '+t('uh'):Math.round(x/60)+' '+t('umin');
+function uptime(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+' '+t('ud')+' ':'')+(d||h?h+' '+t('uh')+' ':'')+m+' '+t('umin')}
+const sig=r=>t('sig'+(r>-60?0:r>-70?1:r>-80?2:3));
 
-// Bar rows: list of [label,color,value]; DOM built once per container.
+// Bar rows: list of [label,color,value]; DOM built once per container (labels refreshed on every call).
 function bars(id,list){
   const el=$(id);
   if(el.children.length!=list.length){el.textContent='';list.forEach(([l,c])=>{
     const d=document.createElement('div');d.className='need';
     d.innerHTML='<span></span><div class="bar"><i></i></div><b></b>';
-    d.children[0].textContent=l;d.children[1].firstChild.style.background=c;el.appendChild(d);
+    d.children[1].firstChild.style.background=c;el.appendChild(d);
   })}
-  list.forEach(([,,v],i)=>{const d=el.children[i];d.children[1].firstChild.style.width=v+'%';d.children[2].textContent=v});
+  list.forEach(([l,,v],i)=>{const d=el.children[i];d.children[0].textContent=l;d.children[1].firstChild.style.width=v+'%';d.children[2].textContent=v});
 }
 function renderMem(s){
   const p=s.pet;if(!p)return;
-  $('mdays').textContent=p.age_d?p.age_d+(p.age_d==1?' giorno':' giorni'):'da poco';
-  $('mstage').textContent=p.stage;$('mchar').textContent='Carattere: '+p.character;
-  const T=[['Vivacità','var(--en)'],['Affettuosità','var(--af)'],['Sonno','#8c9eff'],['Curiosità','var(--fu)']];
-  bars('traits',T.map(([l,c],i)=>[l,c,p.traits[i]]));
+  $('mdays').textContent=p.age_d?nday(p.age_d):t('justnow');
+  $('mstage').textContent=stage(p.stage);$('mchar').textContent=t('k_char',charText(p.traits));
+  const C=['var(--en)','var(--af)','#8c9eff','var(--fu)'];
+  bars('traits',C.map((c,i)=>[t('tr'+i),c,p.traits[i]]));
   const el=$('tiles');el.textContent='';
-  [['📅','Ci conosciamo dal',p.born?new Date(p.born*1000).toLocaleDateString('it-IT'):'—'],['💜','Carezze',p.pets],['🎾','Giochi',p.plays],
-   ['🪰','Moscerini',p.flies],['🏠','Ritorni a casa',p.arrivals],['⏳','Assenza più lunga',p.longest_away_s?dur(p.longest_away_s):'—']].forEach(([e,l,v])=>{
-    const t=document.createElement('div');t.className='tile';
+  [['📅',t('t_since'),p.born?new Date(p.born*1000).toLocaleDateString(LOC()):'—'],['💜',t('t_pets'),p.pets],['🎾',t('t_plays'),p.plays],
+   ['🪰',t('t_flies'),p.flies],['🏠',t('t_arr'),p.arrivals],['⏳',t('t_away'),p.longest_away_s?dur(p.longest_away_s):'—']].forEach(([e,l,v])=>{
+    const d=document.createElement('div');d.className='tile';
     const a=document.createElement('span');a.textContent=e;const g=document.createElement('strong');g.textContent=v;const b=document.createElement('b');b.textContent=l;
-    t.append(a,g,b);el.appendChild(t)});
+    d.append(a,g,b);el.appendChild(d)});
 }
 function setIcon(a){
-  const e=(ANIMALS.find(x=>x[0]==a)||ANIMALS[0])[2];
+  const e=(ANIMALS.find(x=>x[0]==a)||ANIMALS[0])[1];
   $('fav').href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">'+e+'</text></svg>');
 }
 function markAnimal(a){document.querySelectorAll('#animals button').forEach(b=>b.classList.toggle('on',b.dataset.a==a))}
@@ -380,9 +543,9 @@ function renderFace(s){
   let f,b='';
   if(a=='cat'){f=CAT[m]||CAT.idle}
   else{
-    const e=ANIMALS.find(x=>x[0]==a);f=e?e[2]:'🐱';
+    const e=ANIMALS.find(x=>x[0]==a);f=e?e[1]:'🐱';
     if(a=='monkey'&&MONKEY[m])f=MONKEY[m];
-    else if(m!='idle'&&MOODS[m])b=MOODS[m][0];
+    else if(m!='idle'&&MOODS[m])b=MOODS[m];
   }
   if(sl)b='💤';
   $('pface').textContent=f;$('pbadge').textContent=b;
@@ -390,34 +553,35 @@ function renderFace(s){
   if(a!=animal){animal=a;setIcon(a);markAnimal(a)}
 }
 
+function render(s){
+  setup=s.net.state==2; // NET_SETUP: no credentials, setup AP only
+  last=s;cfgSsid=s.cfg.ssid||'';renderFace(s);
+  const nm=s.cfg.name||'F1d0';$('ptitle').textContent=nm;document.title=nm;
+  $('moodtxt').textContent=(MOODS[s.mood]?t('m_'+s.mood):s.mood)+(s.pet&&s.pet.napping?t('napping'):s.asleep?t('asleep'):'')+(s.manual?t('forced'):'');
+  document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mood));
+  if(s.pet){
+    bars('needs',NEEDS.map(([k,c])=>[t('need_'+k),c,s.pet[k]]));
+    $('petinfo').textContent=stage(s.pet.stage)+(s.pet.age_d?', '+nday(s.pet.age_d):', '+t('justborn'));
+    if(tab=='memories')renderMem(s);
+  }
+  kv('wpst',[[t('k_phone'),s.wphone.set?(s.wphone.ip||t('k_reg')):t('k_none')],[t('k_home'),s.wphone.set?t(s.wphone.near?'yes':'no'):'—']]);
+  kv('blest',[
+    [t('k_paired'),s.ble.bonded],
+    [t('k_near'),s.ble.near?t('yes')+' ('+s.ble.rssi+' dBm)':t('no')+(s.ble.seen_s>=0?t('k_seen',s.ble.seen_s):'')],
+    [t('k_pairing'),t(s.ble.pairing?'k_open':'k_closed')]]);
+  kv('netkv',[
+    [t('k_state'),t('ns'+s.net.state)+(s.net.ap?t('k_ap'):'')],
+    [t('k_net'),s.cfg.ssid||'—'],
+    ['IP',s.net.ip||'—'],
+    [t('k_sig'),s.net.ip?s.net.rssi+' dBm ('+sig(s.net.rssi)+')':'—']].concat(s.net.why?[[t('k_err'),dev(s.net.why)+' ('+s.net.reason+')']]:[]));
+  kv('wxkv',[
+    [t('k_time'),s.time||t('k_nosync')],
+    [t('k_wx'),s.weather.valid?s.weather.temp.toFixed(1)+' °C, '+t('w_'+wkind(s.weather.code))+(s.cfg.place?' — '+s.cfg.place:''):(s.cfg.has_loc?t('k_wait'):t('k_noloc'))]]);
+}
 async function refresh(){
   const s=await once('status',async()=>(await fetch('/api/status')).json());
   if(!s)return;
-  setup=s.net.state==2; // NET_SETUP: no credentials, setup AP only
-  const m=MOODS[s.mood]||['🙂',s.mood];
-  last=s;cfgSsid=s.cfg.ssid||'';renderFace(s);
-  const nm=s.cfg.name||'F1d0';$('ptitle').textContent=nm;document.title=nm;
-  $('moodtxt').textContent=m[1]+(s.pet&&s.pet.napping?' — sta facendo un pisolino':s.asleep?' — dorme':'')+(s.manual?' (umore forzato)':'');
-  document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mood));
-  if(s.pet){
-    bars('needs',NEEDS.map(([k,l,c])=>[l,c,s.pet[k]]));
-    $('petinfo').textContent=s.pet.stage+(s.pet.age_d?', '+s.pet.age_d+(s.pet.age_d==1?' giorno':' giorni'):', nato da poco');
-    if(tab=='memories')renderMem(s);
-  }
-  kv('wpst',[['Telefono',s.wphone.set?(s.wphone.ip||'registrato'):'nessuno'],['In casa',s.wphone.set?(s.wphone.near?'sì':'no'):'—']]);
-  kv('blest',[
-    ['Telefoni abbinati',s.ble.bonded],
-    ['Vicino',s.ble.near?'sì ('+s.ble.rssi+' dBm)':'no'+(s.ble.seen_s>=0?' (visto '+s.ble.seen_s+' s fa)':'')],
-    ['Accoppiamento',s.ble.pairing?'aperto':'chiuso']]);
-  const ns=['in connessione','connesso','configurazione'][s.net.state];
-  kv('netkv',[
-    ['Stato',ns+(s.net.ap?' — AP di setup attivo':'')],
-    ['Rete',s.cfg.ssid||'—'],
-    ['IP',s.net.ip||'—'],
-    ['Segnale',s.net.ip?s.net.rssi+' dBm ('+sig(s.net.rssi)+')':'—']].concat(s.net.why?[['Ultimo errore',s.net.why+' ('+s.net.reason+')']]:[]));
-  kv('wxkv',[
-    ['Ora',s.time||'non sincronizzata'],
-    ['Meteo',s.weather.valid?s.weather.temp.toFixed(1)+' °C, '+s.weather.label+(s.cfg.place?' — '+s.cfg.place:''):(s.cfg.has_loc?'in attesa':'luogo non impostato')]]);
+  render(s);
   if(first){
     first=false;
     $('bright').value=s.cfg.bright;$('bv').textContent=s.cfg.bright;
@@ -429,37 +593,61 @@ async function refresh(){
     if(setup&&!hash0)show('settings',true);
   }
 }
-function diary(){return once('diary',async()=>{
-  const d=await (await fetch('/api/diary')).json();const ul=$('diary');ul.textContent='';
-  d.forEach(x=>{const li=document.createElement('li'),t=document.createElement('time');
-    t.textContent=x.t?new Date(x.t*1000).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
-    li.appendChild(t);li.appendChild(document.createTextNode(x.e));ul.appendChild(li)});
-  if(!d.length){const li=document.createElement('li');li.textContent='Ancora niente da raccontare.';ul.appendChild(li)}
-})}
-function version(){return once('ver',async()=>{
-  const v=await (await fetch('/api/version')).json();ver=v.version;
-  kv('verkv',[['Firmware',v.version],['Compilato',v.built],['ESP-IDF',v.idf],['Chip',v.chip+' '+v.rev],['Flash',v.flash_mb+' MB'],['MAC',v.mac]]);
-  kv('syskv',[['Acceso da',uptime(v.uptime_s)],['Memoria libera',(v.heap/1024).toFixed(0)+' KB'],['Minimo osservato',(v.heap_min/1024).toFixed(0)+' KB'],['Ultimo reset',v.reset]]);
+function renderDiary(){
+  const d=diaryData;if(!d)return;
+  const ul=$('diary');ul.textContent='';
+  d.forEach(x=>{const li=document.createElement('li'),tm=document.createElement('time');
+    tm.textContent=x.t?new Date(x.t*1000).toLocaleString(LOC(),{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+    li.appendChild(tm);li.appendChild(document.createTextNode(dev(x.e)));ul.appendChild(li)});
+  if(!d.length){const li=document.createElement('li');li.textContent=t('d_empty');ul.appendChild(li)}
+}
+function diary(){return once('diary',async()=>{diaryData=await (await fetch('/api/diary')).json();renderDiary()})}
+function renderVer(){
+  const v=verData;if(!v)return;ver=v.version;
+  kv('verkv',[['Firmware',v.version],[t('k_built'),v.built],['ESP-IDF',v.idf],['Chip',v.chip+' '+v.rev],['Flash',v.flash_mb+' MB'],['MAC',v.mac]]);
+  kv('syskv',[[t('k_up'),uptime(v.uptime_s)],[t('k_heap'),(v.heap/1024).toFixed(0)+' KB'],[t('k_heapmin'),(v.heap_min/1024).toFixed(0)+' KB'],[t('k_reset'),dev(v.reset)]]);
   $('foot').textContent='F1d0 '+v.version;
-})}
+}
+function version(){return once('ver',async()=>{verData=await (await fetch('/api/version')).json();renderVer()})}
 
-function show(t,wifi){
-  if(!TABS.includes(t))t='home';
-  tab=t;
-  TABS.forEach(x=>$('t-'+x).classList.toggle('on',x==t));
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==t));
-  if(location.hash!='#'+t)history.replaceState(null,'','#'+t);
+function show(x,wifi){
+  if(!TABS.includes(x))x='home';
+  tab=x;
+  TABS.forEach(y=>$('t-'+y).classList.toggle('on',y==x));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==x));
+  if(location.hash!='#'+x)history.replaceState(null,'','#'+x);
   scrollTo(0,0);
-  if(t=='memories'){diary();if(last)renderMem(last)}
-  if(t=='settings')nets();
-  if(t=='info')version();
+  if(x=='memories'){diary();if(last)renderMem(last)}
+  if(x=='settings')nets();
+  if(x=='info')version();
   if(wifi)$('wifisec').scrollIntoView();
 }
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 
-Object.keys(MOODS).forEach(m=>{const b=document.createElement('button');b.textContent=MOODS[m][0]+' '+MOODS[m][1];b.dataset.m=m;b.onclick=()=>mood(m);$('moods').appendChild(b)});
-ANIMALS.forEach(([id,l,e])=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=e;b.append(s,l);b.dataset.a=id;
-  b.onclick=()=>{animal='';markAnimal(id);save({animal:id})};$('animals').appendChild(b)});
+// Mood and animal chips are built from the dictionary, so they are rebuilt on every language change.
+function buildChips(){
+  const m=$('moods');m.textContent='';
+  Object.keys(MOODS).forEach(k=>{const b=document.createElement('button');const e=document.createElement('span');e.textContent=MOODS[k];b.append(e,t('m_'+k));b.dataset.m=k;b.onclick=()=>mood(k);m.appendChild(b)});
+  const an=$('animals');an.textContent='';
+  ANIMALS.forEach(([id,e])=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=e;b.append(s,t('a_'+id));b.dataset.a=id;
+    b.onclick=()=>{animal='';markAnimal(id);save({animal:id})};an.appendChild(b)});
+  markAnimal(animal);
+}
+// Fill every static string, then re-render everything that was built from data.
+function applyLang(){
+  document.documentElement.lang=lang;$('lang').value=lang;
+  document.querySelectorAll('[data-i18n]').forEach(e=>e.textContent=t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-h]').forEach(e=>e.innerHTML=t(e.dataset.i18nH)); // trusted constant markup, never device data
+  document.querySelectorAll('[data-i18n-ph]').forEach(e=>e.placeholder=t(e.dataset.i18nPh));
+  document.querySelectorAll('[data-i18n-title]').forEach(e=>e.title=t(e.dataset.i18nTitle));
+  document.querySelectorAll('[data-i18n-aria]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nAria)));
+  buildChips();
+  if(last){render(last);if(tab=='memories')renderMem(last)}
+  renderNets();renderScan();renderDiary();renderVer();updPass();
+}
+function setLang(l){lang=l;try{localStorage.setItem('f1d0.lang',l)}catch(e){}applyLang()}
+
+applyLang();
 show(location.hash.slice(1)||'home');
 refresh();
 setInterval(()=>{if(!document.hidden)refresh()},3000);
