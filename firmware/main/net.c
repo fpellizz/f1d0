@@ -20,6 +20,7 @@
 #include "freertos/task.h"
 #include "mdns.h"
 #include "settings.h"
+#include "wifi_vault.h"
 
 static const char *TAG = "net";
 
@@ -36,6 +37,13 @@ static bool s_sta_enabled;
 static void (*s_on_connected)(void);
 static esp_netif_t *s_ap_netif;
 static bool s_dns_started;
+static volatile bool s_picking;     /* a scan for another saved network is running */
+static int s_not_found;             /* consecutive "network not found" for the current SSID */
+/* Saved network tried instead of the configured one: it becomes the configured network only
+ * once it gives an IP; after OVERRIDE_TRIES failures of any kind the configured one is back. */
+static char s_override[33];
+static int s_override_fail;
+#define OVERRIDE_TRIES      3
 static volatile int s_ap_clients;   /* phones on the setup AP: while > 0 the station stops scanning */
 
 static void set_ap(bool on)
@@ -71,9 +79,84 @@ static void set_ap(bool on)
     }
 }
 
+static void set_sta(const char *ssid, const char *pass)
+{
+    wifi_config_t sta = {
+        .sta = {
+            .threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN,
+            .sae_pwe_h2e = WPA3_SAE_PWE_BOTH,
+        },
+    };
+    strlcpy((char *)sta.sta.ssid, ssid, sizeof(sta.sta.ssid));
+    strlcpy((char *)sta.sta.password, pass, sizeof(sta.sta.password));
+    esp_wifi_set_config(WIFI_IF_STA, &sta);
+    memset(&sta, 0, sizeof(sta));
+}
+
+/* The saved network tried by pick_task works: make it the configured one (NVS, off the event task) */
+static void commit_task(void *arg)
+{
+    char *ssid = arg;
+    settings_t cfg;
+    settings_get(&cfg);
+    if (strcmp(cfg.ssid, ssid) != 0 && vault_get(ssid, cfg.pass, sizeof(cfg.pass))) {
+        strlcpy(cfg.ssid, ssid, sizeof(cfg.ssid));
+        settings_set(&cfg);
+        ESP_LOGI(TAG, "\"%s\" is now the configured network", ssid);
+    }
+    memset(cfg.pass, 0, sizeof(cfg.pass));
+    free(ssid);
+    vTaskDelete(NULL);
+}
+
+/* The configured network is not around: look for another saved one and switch to it. */
+static void pick_task(void *arg)
+{
+    (void)arg;
+    const wifi_scan_config_t scan = {.show_hidden = false};
+    char best[33] = "";
+    if (esp_wifi_scan_start(&scan, true) == ESP_OK) {
+        uint16_t n = 20;
+        wifi_ap_record_t *recs = calloc(n, sizeof(*recs));
+        if (recs && esp_wifi_scan_get_ap_records(&n, recs) == ESP_OK) {
+            char saved[VAULT_MAX][33];
+            const int ns = vault_list(saved, VAULT_MAX);
+            int best_rssi = -127;
+            for (int i = 0; i < n; i++) {
+                for (int j = 0; j < ns; j++) {
+                    if (strcmp((const char *)recs[i].ssid, saved[j]) == 0 && recs[i].rssi > best_rssi) {
+                        best_rssi = recs[i].rssi;
+                        strlcpy(best, saved[j], sizeof(best));
+                    }
+                }
+            }
+        } else {
+            esp_wifi_clear_ap_list();
+        }
+        free(recs);
+    }
+
+    settings_t cfg;
+    settings_get(&cfg);
+    if (best[0] && strcmp(best, cfg.ssid) != 0 && vault_get(best, cfg.pass, sizeof(cfg.pass))) {
+        ESP_LOGI(TAG, "\"%s\" not around, trying saved network \"%s\"", cfg.ssid, best);
+        set_sta(best, cfg.pass);
+        strlcpy(s_override, best, sizeof(s_override));
+        s_override_fail = 0;
+    }
+    memset(cfg.pass, 0, sizeof(cfg.pass));
+    s_not_found = 0;
+    s_picking = false;
+    esp_timer_start_once(s_retry_timer, RETRY_MIN_MS * 1000ULL);
+    vTaskDelete(NULL);
+}
+
 static void retry_cb(void *arg)
 {
     (void)arg;
+    if (s_picking) {
+        return;     /* pick_task restarts the retries */
+    }
     if (s_ap_clients > 0) {
         /* a join attempt scans every channel and takes the AP off its channel for seconds:
          * the phone on the setup AP would lose the page. Wait until it leaves. */
@@ -117,8 +200,32 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             esp_timer_start_once(s_fallback_timer, FALLBACK_AP_MS * 1000ULL);
         }
         esp_timer_stop(s_retry_timer);
-        esp_timer_start_once(s_retry_timer, s_retry_ms * 1000ULL);
-        s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+        const bool not_found = e->reason == WIFI_REASON_NO_AP_FOUND ||
+                               e->reason == WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY ||
+                               e->reason == WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD ||
+                               e->reason == WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD;
+        s_not_found = not_found ? s_not_found + 1 : 0;
+        if (s_override[0] && ++s_override_fail >= OVERRIDE_TRIES) {
+            /* the saved network did not work out: back to the configured one */
+            settings_t cfg;
+            settings_get(&cfg);
+            ESP_LOGW(TAG, "\"%s\" failed, back to \"%s\"", s_override, cfg.ssid);
+            set_sta(cfg.ssid, cfg.pass);
+            memset(cfg.pass, 0, sizeof(cfg.pass));
+            s_override[0] = '\0';
+            s_not_found = 0;
+        }
+        /* not found twice and other networks are saved: scan for them (not while a phone is on the AP) */
+        bool pick = false;
+        if (s_not_found >= 2 && !s_picking && !s_override[0] && s_ap_clients == 0 && vault_count() > 1) {
+            s_picking = true;   /* before the task runs: it clears it */
+            pick = xTaskCreate(pick_task, "wifi_pick", 4096, NULL, 4, NULL) == pdPASS;
+            s_picking = pick;
+        }
+        if (!pick && !s_picking) {
+            esp_timer_start_once(s_retry_timer, s_retry_ms * 1000ULL);
+            s_retry_ms = s_retry_ms * 2 > RETRY_MAX_MS ? RETRY_MAX_MS : s_retry_ms * 2;
+        }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *e = data;
         portENTER_CRITICAL(&s_lock);
@@ -128,7 +235,20 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         portEXIT_CRITICAL(&s_lock);
         ESP_LOGI(TAG, "connected, ip=%s", s_st.ip);
         s_retry_ms = RETRY_MIN_MS;
+        s_not_found = 0;
         esp_timer_stop(s_fallback_timer);
+        if (s_override[0]) {
+            char *ssid = strdup(s_override);
+            s_override[0] = '\0';
+            if (ssid && xTaskCreate(commit_task, "wifi_commit", 4096, ssid, 4, NULL) != pdPASS) {
+                free(ssid);
+            }
+        } else {
+            settings_t cfg;
+            settings_get(&cfg);
+            vault_touch(cfg.ssid);
+            memset(cfg.pass, 0, sizeof(cfg.pass));
+        }
         if (s_st.ap_on) {
             set_ap(false);
         }

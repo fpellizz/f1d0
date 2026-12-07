@@ -8,7 +8,11 @@
 
 #include "app.h"
 #include "ble_presence.h"
+#include "esp_app_desc.h"
 #include "esp_check.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "esp_mac.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -23,6 +27,7 @@
 #include "button.h"
 #include "settings.h"
 #include "weather.h"
+#include "wifi_vault.h"
 
 static const char *TAG = "web";
 
@@ -138,6 +143,125 @@ static esp_err_t index_get(httpd_req_t *req)
     return httpd_resp_send(req, index_html_start, index_html_end - index_html_start - 1);
 }
 
+/* "Add to home screen": the page is plain http, so this is a shortcut, not an installable PWA */
+static const char MANIFEST[] =
+    "{\"name\":\"F1d0\",\"short_name\":\"F1d0\",\"start_url\":\"/#home\",\"display\":\"standalone\","
+    "\"background_color\":\"#0d0e12\",\"theme_color\":\"#B15CFF\","
+    "\"icons\":[{\"src\":\"/icon.svg\",\"sizes\":\"any\",\"type\":\"image/svg+xml\",\"purpose\":\"any\"}]}";
+
+static const char ICON[] =
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>"
+    "<rect width='96' height='96' rx='22' fill='#0d0e12'/>"
+    "<rect x='20' y='30' width='20' height='28' rx='10' fill='#B15CFF'/>"
+    "<rect x='56' y='30' width='20' height='28' rx='10' fill='#B15CFF'/>"
+    "<path d='M36 70 q12 9 24 0' stroke='#B15CFF' stroke-width='5' fill='none' stroke-linecap='round'/>"
+    "</svg>";
+
+static esp_err_t manifest_get(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "application/manifest+json");
+    return httpd_resp_send(req, MANIFEST, sizeof(MANIFEST) - 1);
+}
+
+static esp_err_t icon_get(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "image/svg+xml");
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");
+    return httpd_resp_send(req, ICON, sizeof(ICON) - 1);
+}
+
+static const char *reset_text(esp_reset_reason_t r)
+{
+    switch (r) {
+    case ESP_RST_POWERON: return "accensione";
+    case ESP_RST_SW: return "riavvio software";
+    case ESP_RST_PANIC: return "crash (panic)";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "calo di tensione";
+    case ESP_RST_DEEPSLEEP: return "risveglio da deep sleep";
+    case ESP_RST_USB: return "reset USB";
+    case ESP_RST_JTAG: return "reset JTAG";
+    case ESP_RST_EXT: return "reset esterno";
+    default: return "sconosciuto";
+    }
+}
+
+static esp_err_t version_get(httpd_req_t *req)
+{
+    const esp_app_desc_t *app = esp_app_get_description();
+    esp_chip_info_t chip;
+    esp_chip_info(&chip);
+    uint32_t flash = 0;
+    esp_flash_get_size(NULL, &flash);
+    uint8_t mac[6] = {0};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    net_status_t net;
+    net_get(&net);
+    settings_t cfg;
+    settings_get(&cfg);
+    char ssid[72];
+    json_str(ssid, sizeof(ssid), net.state == NET_CONNECTED ? cfg.ssid : "");
+
+    snprintf(s_json, sizeof(s_json),
+             "{\"version\":\"%s\",\"project\":\"%s\",\"idf\":\"%s\",\"built\":\"%s %s\","
+             "\"chip\":\"%s\",\"rev\":\"v%d.%d\",\"flash_mb\":%lu,"
+             "\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"reset\":\"%s\","
+             "\"heap\":%u,\"heap_min\":%u,\"uptime_s\":%lld,\"rssi\":%d,\"ip\":\"%s\",\"ssid\":%s}",
+             app->version, app->project_name, app->idf_ver, app->date, app->time,
+             CONFIG_IDF_TARGET, chip.revision / 100, chip.revision % 100, (unsigned long)(flash >> 20),
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], reset_text(esp_reset_reason()),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT), esp_timer_get_time() / 1000000,
+             net.state == NET_CONNECTED ? net.rssi : 0, net.ip, ssid);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+/* Saved networks: names only, the passwords never leave the vault */
+static esp_err_t networks_get(httpd_req_t *req)
+{
+    char saved[VAULT_MAX][33];
+    const int n = vault_list(saved, VAULT_MAX);
+    settings_t cfg;
+    settings_get(&cfg);
+    memset(cfg.pass, 0, sizeof(cfg.pass));
+    size_t len = snprintf(s_json, sizeof(s_json), "{\"saved\":[");
+    for (int i = 0; i < n; i++) {
+        char ssid[72];
+        json_str(ssid, sizeof(ssid), saved[i]);
+        len += snprintf(s_json + len, sizeof(s_json) - len, "%s{\"ssid\":%s,\"active\":%s}", i ? "," : "", ssid,
+                        strcmp(saved[i], cfg.ssid) == 0 ? "true" : "false");
+    }
+    snprintf(s_json + len, sizeof(s_json) - len, "],\"max\":%d}", VAULT_MAX);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+static esp_err_t networks_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad networks request");
+    char ssid[40];
+    if (!field("forget", ssid, sizeof(ssid)) || !ssid[0]) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "forget?");
+    }
+    settings_t cfg;
+    settings_get(&cfg);
+    const bool active = strcmp(ssid, cfg.ssid) == 0;
+    memset(cfg.pass, 0, sizeof(cfg.pass));
+    if (active) {
+        /* without its password the next boot could not join it */
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "rete in uso: collegati prima a un'altra");
+    }
+    if (vault_forget(ssid) != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "rete non salvata");
+    }
+    return send_ok(req);
+}
+
 static esp_err_t status_get(httpd_req_t *req)
 {
     settings_t cfg;
@@ -181,7 +305,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
              "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
-             "\"cfg\":{\"name\":%s,\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
@@ -193,7 +317,7 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -263,12 +387,29 @@ static esp_err_t config_post(httpd_req_t *req)
     if (field("ssid", v, sizeof(v))) {
         strlcpy(c.ssid, v, sizeof(c.ssid));
     }
-    /* empty password field = keep the stored one, unless "nopass" is set (open network) */
-    if (field("pass", v, sizeof(v)) && v[0]) {
-        strlcpy(c.pass, v, sizeof(c.pass));
-    }
-    if (field("nopass", v, sizeof(v)) && strcmp(v, "1") == 0) {
+    /* empty password field = the saved one for that network (vault), unless "nopass" is set (open network) */
+    char nopass[4] = "";
+    field("nopass", nopass, sizeof(nopass));
+    if (strcmp(nopass, "1") == 0) {
         c.pass[0] = '\0';
+    } else if (field("pass", v, sizeof(v)) && v[0]) {
+        strlcpy(c.pass, v, sizeof(c.pass));
+    } else if (strcmp(c.ssid, old.ssid) != 0 && !vault_get(c.ssid, c.pass, sizeof(c.pass))) {
+        memset(s_body, 0, sizeof(s_body));
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "password richiesta");
+    }
+    memset(v, 0, sizeof(v));
+    if (field("animal", v, sizeof(v))) {
+        static const char *const ANIMALS[] = {"cat",   "dog", "chick", "koala", "monkey",  "bunny",
+                                              "panda", "hamster", "fox", "bear", "penguin", "piglet"};
+        bool ok = false;
+        for (size_t i = 0; i < sizeof(ANIMALS) / sizeof(ANIMALS[0]); i++) {
+            ok |= strcmp(v, ANIMALS[i]) == 0;
+        }
+        if (!ok) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "animal?");
+        }
+        strlcpy(c.animal, v, sizeof(c.animal));
     }
     if (field("tz", v, sizeof(v)) && v[0]) {
         strlcpy(c.tz, v, sizeof(c.tz));
@@ -322,7 +463,12 @@ static esp_err_t config_post(httpd_req_t *req)
     if (field("led_night", v, sizeof(v))) {
         c.led_night = v[0] == '1';
     }
-    ESP_RETURN_ON_ERROR(settings_set(&c), TAG, "save");
+    if (settings_set(&c) != ESP_OK) {
+        memset(c.pass, 0, sizeof(c.pass));
+        memset(s_body, 0, sizeof(s_body));
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                   "salvataggio non riuscito (archivio password non disponibile?)");
+    }
 
     if (strcmp(c.tz, old.tz) != 0) {
         net_apply_tz();
@@ -331,6 +477,8 @@ static esp_err_t config_post(httpd_req_t *req)
         weather_set_location(c.lat, c.lon);
     }
     const bool restart = strcmp(c.ssid, old.ssid) != 0 || strcmp(c.pass, old.pass) != 0;
+    memset(c.pass, 0, sizeof(c.pass));
+    memset(s_body, 0, sizeof(s_body));      /* the form held the password in clear */
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, restart ? "{\"ok\":true,\"restart\":true}" : "{\"ok\":true}");
     if (restart) {
@@ -460,7 +608,7 @@ esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 6144;
-    cfg.max_uri_handlers = 14;
+    cfg.max_uri_handlers = 18;
     cfg.max_open_sockets = 4;
     cfg.lru_purge_enable = true;
 
@@ -478,6 +626,11 @@ esp_err_t web_start(void)
         {.uri = "/api/phone", .method = HTTP_POST, .handler = phone_post},
         {.uri = "/api/diary", .method = HTTP_GET, .handler = diary_get},
         {.uri = "/api/act", .method = HTTP_POST, .handler = act_post},
+        {.uri = "/api/version", .method = HTTP_GET, .handler = version_get},
+        {.uri = "/api/networks", .method = HTTP_GET, .handler = networks_get},
+        {.uri = "/api/networks", .method = HTTP_POST, .handler = networks_post},
+        {.uri = "/manifest.json", .method = HTTP_GET, .handler = manifest_get},
+        {.uri = "/icon.svg", .method = HTTP_GET, .handler = icon_get},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         ESP_RETURN_ON_ERROR(httpd_register_uri_handler(srv, &uris[i]), TAG, "uri %s", uris[i].uri);

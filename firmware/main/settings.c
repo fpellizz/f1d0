@@ -2,11 +2,13 @@
 
 #include <string.h>
 
+#include "bootloader_random.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "wifi_vault.h"
 
 static const char *TAG = "settings";
 static const char *NS = "f1d0";
@@ -50,6 +52,9 @@ esp_err_t settings_init(void)
         err = nvs_flash_init();
     }
     ESP_RETURN_ON_ERROR(err, TAG, "nvs init");
+    if (vault_init() != ESP_OK) {
+        ESP_LOGE(TAG, "Wi-Fi vault unavailable: saved passwords cannot be read");
+    }
 
     settings_t c = {
         .brightness = 80,
@@ -61,12 +66,16 @@ esp_err_t settings_init(void)
     };
     strcpy(c.tz, DEFAULT_TZ);
     strcpy(c.name, "F1d0");
+    strcpy(c.animal, "cat");
+    bool migrate = false;
 
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
         uint8_t u8;
         load_str(h, "ssid", c.ssid, sizeof(c.ssid));
+        /* older firmware kept the password in clear: move it to the vault (below) */
         load_str(h, "pass", c.pass, sizeof(c.pass));
+        migrate = c.pass[0] != '\0';
         char tz[sizeof(c.tz)];
         load_str(h, "tz", tz, sizeof(tz));
         if (tz[0]) {
@@ -77,6 +86,11 @@ esp_err_t settings_init(void)
         load_str(h, "name", name, sizeof(name));
         if (name[0]) {
             strcpy(c.name, name);
+        }
+        char animal[sizeof(c.animal)];
+        load_str(h, "animal", animal, sizeof(animal));
+        if (animal[0]) {
+            strcpy(c.animal, animal);
         }
         if (nvs_get_u8(h, "has_loc", &u8) == ESP_OK) {
             c.has_location = u8 != 0;
@@ -110,6 +124,22 @@ esp_err_t settings_init(void)
         nvs_close(h);
     }
 
+    if (migrate) {
+        /* the radio is still off: enable the hardware entropy source for the GCM nonce */
+        bootloader_random_enable();
+        const bool moved = !c.ssid[0] || vault_put(c.ssid, c.pass) == ESP_OK;
+        bootloader_random_disable();
+        if (moved && nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
+            nvs_erase_key(h, "pass");
+            nvs_commit(h);
+            nvs_close(h);
+            ESP_LOGI(TAG, "clear-text Wi-Fi password removed (moved to the vault)");
+        }
+    } else if (c.ssid[0] && !vault_get(c.ssid, c.pass, sizeof(c.pass))) {
+        c.pass[0] = '\0';
+        ESP_LOGW(TAG, "no saved password for the configured network");
+    }
+
     portENTER_CRITICAL(&s_lock);
     s_cfg = c;
     portEXIT_CRITICAL(&s_lock);
@@ -127,14 +157,19 @@ void settings_get(settings_t *out)
 
 esp_err_t settings_set(const settings_t *in)
 {
+    settings_t old;
+    settings_get(&old);
+    if (in->ssid[0] && (strcmp(in->ssid, old.ssid) != 0 || strcmp(in->pass, old.pass) != 0)) {
+        ESP_RETURN_ON_ERROR(vault_put(in->ssid, in->pass), TAG, "vault");
+    }
     nvs_handle_t h;
     ESP_RETURN_ON_ERROR(nvs_open(NS, NVS_READWRITE, &h), TAG, "open");
     esp_err_t err = ESP_OK;
     err |= nvs_set_str(h, "ssid", in->ssid);
-    err |= nvs_set_str(h, "pass", in->pass);
     err |= nvs_set_str(h, "tz", in->tz);
     err |= nvs_set_str(h, "place", in->place);
     err |= nvs_set_str(h, "name", in->name);
+    err |= nvs_set_str(h, "animal", in->animal);
     err |= nvs_set_u8(h, "has_loc", in->has_location);
     err |= save_float(h, "lat", in->lat);
     err |= save_float(h, "lon", in->lon);
