@@ -183,7 +183,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 
 ## License
 
-TODO: choose a license
+Released under the [Apache License 2.0](LICENSE).
 
 ## Credits
 
