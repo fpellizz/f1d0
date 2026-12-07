@@ -45,6 +45,9 @@ bool face_scene_active(void);
 uint32_t face_scene_duration_ms(face_scene_t scene);
 const char *face_scene_name(face_scene_t scene);
 
+/** Age look: 0 = pup (one small tuft), 1 = young (two), 2 = adult (three). Call with the LVGL lock held. */
+void face_set_stage(int stage);
+
 /** "Z" bubbles rising while asleep. Call with the LVGL lock held. */
 void face_set_zzz(bool on);
 

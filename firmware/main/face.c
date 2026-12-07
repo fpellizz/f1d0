@@ -111,6 +111,9 @@ static lv_obj_t *s_mouth;
 static lv_obj_t *s_heart[2];
 static lv_obj_t *s_fly;
 static lv_obj_t *s_zzz[3];
+static lv_obj_t *s_tuft[3];
+static lv_point_precise_t s_tuft_pts[3][3];
+static int s_tufts;                 /* visible tufts, by age */
 
 /* Heart sprite, rendered once at boot, shared by both canvases (RGB565) */
 static uint16_t s_heart_buf[HEART_W * HEART_H];
@@ -168,6 +171,22 @@ static void apply_layout(void)
         lv_obj_align(s_heart[i], LV_ALIGN_CENTER, x, y - s_beat);
     }
     lv_obj_align(s_mouth, LV_ALIGN_CENTER, s_gaze_x, s_mouth_y + s_gaze_y);
+
+    /* tufts: small curls on top of the head, between the eyes; they follow the face */
+    static const int8_t dx[3][3] = {{0, 0, 0}, {-9, 9, 0}, {-16, 0, 16}};
+    const int32_t top = DISPLAY_CY + s_base_y + s_gaze_y - 54;
+    for (int i = 0; i < 3; i++) {
+        if (!s_tuft[i] || i >= s_tufts) {
+            continue;
+        }
+        const float x = DISPLAY_CX + s_gaze_x * 0.6f + dx[s_tufts - 1][i];
+        const float len = s_tufts == 1 ? 10 : 14;
+        lv_obj_invalidate(s_tuft[i]);
+        s_tuft_pts[i][0] = (lv_point_precise_t){x, top};
+        s_tuft_pts[i][1] = (lv_point_precise_t){x - 4, top - len * 0.6f};
+        s_tuft_pts[i][2] = (lv_point_precise_t){x + 3, top - len};
+        lv_line_set_points(s_tuft[i], s_tuft_pts[i], 3);
+    }
 }
 
 /* var points to one of the state variables above */
@@ -547,6 +566,14 @@ void face_create(lv_obj_t *parent)
         lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(FACE_PURPLE), 0);
         lv_obj_add_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
     }
+    for (int i = 0; i < 3; i++) {
+        s_tuft[i] = lv_line_create(s_face);
+        lv_obj_set_pos(s_tuft[i], 0, 0);
+        lv_obj_set_style_line_width(s_tuft[i], 5, 0);
+        lv_obj_set_style_line_color(s_tuft[i], lv_color_hex(FACE_PURPLE), 0);
+        lv_obj_set_style_line_rounded(s_tuft[i], true, 0);
+        lv_obj_add_flag(s_tuft[i], LV_OBJ_FLAG_HIDDEN);
+    }
     s_scene_timer = lv_timer_create(scene_cb, SCENE_TICK_MS, NULL);
     lv_timer_pause(s_scene_timer);
 
@@ -689,4 +716,20 @@ void face_set_zzz(bool on)
         lv_anim_set_path_cb(&a, lv_anim_path_linear);
         lv_anim_start(&a);
     }
+}
+
+void face_set_stage(int stage)
+{
+    if (!s_face) {
+        return;
+    }
+    s_tufts = stage < 0 ? 1 : stage > 2 ? 3 : stage + 1;
+    for (int i = 0; i < 3; i++) {
+        if (i < s_tufts) {
+            lv_obj_remove_flag(s_tuft[i], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_tuft[i], LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    apply_layout();
 }

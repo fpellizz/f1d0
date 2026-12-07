@@ -31,7 +31,7 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 /* All handlers run in the single httpd task: static buffers are safe */
 static char s_body[640];
-static char s_json[1536];
+static char s_json[2048];
 
 /* ---- helpers ---- */
 
@@ -153,6 +153,10 @@ static esp_err_t status_get(httpd_req_t *req)
     phone_wifi_get(&wp);
     mind_state_t pet;
     mind_get(&pet);
+    mind_memories_t mem;
+    mind_get_memories(&mem);
+    char traits[64];
+    mind_personality_text(traits, sizeof(traits));
     app_get_status(&app);
 
     char ssid[72], place[72], tz[104], time_s[24] = "";
@@ -173,7 +177,9 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"weather\":{\"valid\":%s,\"temp\":%.1f,\"code\":%d,\"label\":\"%s\",\"age_s\":%lld},"
              "\"ble\":{\"near\":%s,\"rssi\":%d,\"bonded\":%u,\"pairing\":%s,\"seen_s\":%lld},"
              "\"wphone\":{\"set\":%s,\"near\":%s,\"ip\":\"%s\"},"
-             "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s},"
+             "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
+             "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
+             "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
              "\"cfg\":{\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
@@ -184,7 +190,9 @@ static esp_err_t status_get(httpd_req_t *req)
              ble.near ? "true" : "false", ble.rssi, ble.bonded, ble.pairing ? "true" : "false",
              ble.last_seen_us ? (now_us - ble.last_seen_us) / 1000000 : -1LL, wp.set ? "true" : "false",
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
-             pet.napping ? "true" : "false", ssid, tz, place,
+             pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
+             pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
+             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
