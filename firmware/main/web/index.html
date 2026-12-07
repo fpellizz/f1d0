@@ -2,90 +2,175 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#B15CFF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" id="fav" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
 <title>F1d0</title>
 <style>
-:root{--bg:#101114;--card:#1b1d22;--fg:#e9e9ec;--mut:#9a9ca5;--acc:#4fc3f7;--ok:#66d17a;--warn:#ffb74d}
-*{box-sizing:border-box}
+:root{--bg:#0f0f14;--card:#1a1a23;--card2:#23232f;--fg:#ececf2;--mut:#a0a0b0;--acc:#B15CFF;--en:#FFD54F;--af:#FF6FA8;--fu:#4FC3F7;--ok:#66d17a;--warn:#ffb74d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-main{max-width:560px;margin:0 auto;padding:14px}
-h1{font-size:22px;margin:6px 0 14px}
-h2{font-size:15px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
-h3{font-size:13px;margin:12px 0 6px;color:var(--mut)}
-section{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+main{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+.tab{display:none}.tab.on{display:block}
+h2{font-size:13px;margin:0 0 10px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+h3{font-size:13px;margin:14px 0 6px;color:var(--mut)}
+section{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.hero{text-align:center;background:linear-gradient(160deg,#2a1745,var(--card))}
+.hero h1{margin:4px 0 2px;font-size:28px;color:#fff}
+.pet{position:relative;display:inline-block;font-size:60px;line-height:1.2}
+.pet i{position:absolute;right:-14px;bottom:4px;font-size:20px;font-style:normal;background:var(--card2);border:2px solid #2a1745;border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;line-height:1}
+.pet i:empty{display:none}
+.pet span{display:inline-block}
+.pet.bn span{animation:bn .9s ease-in-out infinite}
+.pet.zz span{animation:br 4s ease-in-out infinite}
+@keyframes bn{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes br{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){.pet span{animation:none!important}}
+.sub{color:var(--mut);font-size:14px}
+.pill{display:inline-block;background:var(--card2);border-radius:99px;padding:2px 10px;font-size:13px;margin:2px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-button{background:#2a2d35;color:var(--fg);border:0;border-radius:8px;padding:10px 8px;font:inherit;cursor:pointer}
-button:active{filter:brightness(1.3)}
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+button{background:var(--card2);color:var(--fg);border:0;border-radius:10px;padding:11px 8px;font:inherit;cursor:pointer;min-height:44px}
+button:active{filter:brightness(1.4)}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.on{outline:2px solid var(--acc)}
-button.pri{background:var(--acc);color:#081018;font-weight:600}
-label{display:block;margin:8px 0 4px;color:var(--mut);font-size:13px}
-input,select{width:100%;padding:9px;border-radius:8px;border:1px solid #333743;background:#14161a;color:var(--fg);font:inherit}
-.row{display:flex;gap:8px}.row>*{flex:1}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}.kv span:nth-child(odd){color:var(--mut)}
-#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:8px;display:none}
-small{color:var(--mut)}
-.need{display:grid;grid-template-columns:90px 1fr 36px;gap:8px;align-items:center;margin:6px 0}
-.bar{height:10px;border-radius:5px;background:#2a2d35;overflow:hidden}.bar>i{display:block;height:100%;border-radius:5px;transition:width .6s}
-#diary{list-style:none;margin:8px 0 0;padding:0;max-height:240px;overflow:auto}#diary li{padding:5px 0;border-top:1px solid #262930}#diary time{color:var(--mut);font-size:12px;margin-right:8px}
+button.pri{background:var(--acc);color:#14041f;font-weight:700}
+button.big{font-size:17px;padding:16px 8px}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
+label.ck{display:flex;gap:10px;align-items:center;color:var(--fg);font-size:15px}
+input,select{width:100%;padding:10px;border-radius:10px;border:1px solid #3a3a4a;background:#12121a;color:var(--fg);font:inherit;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+input[type=range]{accent-color:var(--acc);padding:0}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;margin-top:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px}.kv span:nth-child(odd){color:var(--mut)}.kv span:nth-child(even){text-align:right;word-break:break-word}
+small,.hint{color:var(--mut);font-size:13px}
+.need{display:grid;grid-template-columns:96px 1fr 34px;gap:8px;align-items:center;margin:8px 0}
+.bar{height:12px;border-radius:6px;background:var(--card2);overflow:hidden}.bar>i{display:block;height:100%;border-radius:6px;transition:width .8s}
+.need b{text-align:right}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--card2);border-radius:12px;padding:10px 4px;text-align:center}
+.tile b{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px}.tile span{font-size:22px}.tile strong{display:block;font-size:18px}
+.an{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.an button{padding:8px 2px;font-size:13px}.an button span{display:block;font-size:34px;line-height:1.2}
+#diary{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--card2)}
+#diary li{position:relative;padding:0 0 12px 12px}
+#diary li:before{content:"";position:absolute;left:-21px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+#diary time{display:block;color:var(--mut);font-size:12px}
+.net{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #2a2a38}
+.net>span{flex:1;word-break:break-word}.net button{min-height:36px;padding:6px 10px;font-size:13px}
+.net em{font-style:normal;font-size:11px;background:var(--acc);color:#14041f;border-radius:99px;padding:1px 8px;margin-left:6px}
+.banner{background:#3a2a10;border:1px solid var(--warn);color:#ffe2b0;border-radius:12px;padding:12px;margin-bottom:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#14141c;border-top:1px solid #2a2a38;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;text-align:center;padding:8px 0 10px;color:var(--mut);text-decoration:none;font-size:12px}
+nav a b{display:block;font-size:22px;font-weight:400;line-height:1.2}
+nav a.on{color:var(--acc)}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#fff;color:#14041f;padding:9px 16px;border-radius:99px;display:none;z-index:9;font-weight:600;max-width:90%}
+footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 </style>
 </head>
 <body>
 <main>
-<h1 id="ptitle">F1d0</h1>
 
-<section>
-<h2>Come sta</h2>
-<div class="row" style="margin-bottom:8px"><input id="pname" maxlength="23" placeholder="Nome"><button onclick="save({name:pname.value})" style="flex:0 0 auto">Dai il nome</button></div>
-<div id="needs"></div>
-<small id="petinfo"></small>
-<div class="kv" id="charkv" style="margin-top:8px"></div>
-<div class="row" style="margin-top:10px"><button class="pri" onclick="act('pet')">Accarezza</button><button class="pri" onclick="act('play')">Gioca</button></div>
-<div class="row" style="margin-top:8px"><button onclick="act('yawn')">Sbadiglio</button><button onclick="act('stretch')">Stiracchiata</button><button onclick="act('look')">Si guarda in giro</button><button onclick="act('fly')">Moscerino</button></div>
-<small>Le scene partono solo se è sveglio e senza umore forzato.</small>
-<h3>Ricordi</h3>
-<div class="kv" id="memkv"></div>
-<h3>Diario</h3>
-<ul id="diary"></ul>
+<div id="t-home" class="tab">
+<section class="hero">
+<div class="pet" id="moodico"><span id="pface">🐱</span><i id="pbadge"></i></div>
+<h1 id="ptitle">F1d0</h1>
+<div class="sub" id="moodtxt">…</div>
+<div class="sub" id="petinfo"></div>
 </section>
 
 <section>
-<h2>Stato</h2>
-<div class="kv" id="st"></div>
+<h2>Come sta</h2>
+<div id="needs"></div>
+</section>
+
+<section>
+<h2>Coccole</h2>
+<div class="g2"><button class="pri big" onclick="act('pet')">💜 Accarezza</button><button class="pri big" onclick="act('play')">🎾 Gioca</button></div>
+<h3>Scene</h3>
+<div class="g2">
+<button onclick="act('yawn')">🥱 Sbadiglio</button><button onclick="act('stretch')">🙆 Stiracchiata</button>
+<button onclick="act('look')">👀 Si guarda in giro</button><button onclick="act('fly')">🪰 Moscerino</button>
+</div>
+<small>Le scene partono solo se è sveglio e senza umore forzato.</small>
+<h3>Sul display</h3>
+<div class="g2"><button onclick="act('stats')">📋 Scheda sul display</button><button onclick="act('qr')">▦ QR sul display</button></div>
+<div class="row"><button onclick="post('/api/info','').then(r=>r&&toast('Ora e meteo sul display'))">🕒 Mostra ora e meteo</button></div>
 </section>
 
 <section>
 <h2>Umore</h2>
 <div class="grid" id="moods"></div>
-<div class="row" style="margin-top:10px">
-<select id="dur"><option value="10000">per 10 s</option><option value="60000">per 1 min</option><option value="0">finché non torno ad auto</option></select>
-<button onclick="mood('auto')">Auto</button>
+<div class="row">
+<select id="dur" aria-label="Durata umore"><option value="10000">per 10 s</option><option value="60000">per 1 min</option><option value="0">finché non torno ad auto</option></select>
+<button onclick="mood('auto')" style="flex:0 0 90px">Auto</button>
 </div>
-<div class="row" style="margin-top:8px"><button onclick="post('/api/info','')">Mostra ora e meteo</button></div>
+</section>
+</div>
+
+<div id="t-memories" class="tab">
+<section class="hero">
+<div class="sub">Insieme da</div>
+<h1 id="mdays">—</h1>
+<div class="sub" id="mstage"></div>
+</section>
+<section>
+<h2>Ricordi</h2>
+<div class="g3" id="tiles"></div>
+</section>
+<section>
+<h2>Carattere</h2>
+<div class="sub" id="mchar" style="margin-bottom:6px"></div>
+<div id="traits"></div>
+</section>
+<section>
+<h2>Diario</h2>
+<ul id="diary"></ul>
+</section>
+</div>
+
+<div id="t-settings" class="tab">
+<div class="banner" id="setupban" hidden><b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>.</div>
+
+<section>
+<h2>Il cucciolo</h2>
+<label for="pname">Nome (solo lettere senza accenti, max 23)</label>
+<div class="row"><input id="pname" maxlength="23" autocomplete="off"><button style="flex:0 0 110px" class="pri" onclick="save({name:$('pname').value})">Salva</button></div>
+<h3>Che animale è?</h3>
+<div class="an" id="animals"></div>
 </section>
 
 <section>
-<h2>Display</h2>
-<label>Luminosità: <b id="bv"></b>%</label>
-<input type="range" id="bright" min="5" max="100" onchange="save({bright:this.value})" oninput="bv.textContent=this.value">
-<label>Notte (dorme e non si fa svegliare dal telefono) — dalle / alle</label>
-<div class="row"><input type="number" id="nf" min="0" max="23"><input type="number" id="nt" min="0" max="23"></div>
-<small>Stessa ora = notte disattivata.</small>
-<div class="row" style="margin-top:8px"><button onclick="save({night_from:nf.value,night_to:nt.value})">Salva notte</button></div>
-<label style="margin-top:10px"><input type="checkbox" id="ia" style="width:auto" onchange="save({info_auto:this.checked?1:0})"> Mostra ogni minuto ora, data e meteo</label>
+<h2>Display e LED</h2>
+<label for="bright">Luminosità: <b id="bv"></b>%</label>
+<input type="range" id="bright" min="5" max="100" onchange="save({bright:this.value})" oninput="$('bv').textContent=this.value">
+<label class="ck"><input type="checkbox" id="ia" onchange="save({info_auto:this.checked?1:0})"> Mostra ogni minuto ora, data e meteo</label>
 <small>Con il tasto lungo la schermata si apre comunque.</small>
-<label style="margin-top:10px"><input type="checkbox" id="lo" style="width:auto" onchange="save({led_on:this.checked?1:0})"> LED sotto il display (segue la faccia)</label>
-<label><input type="checkbox" id="ln" style="width:auto" onchange="save({led_night:this.checked?1:0})"> Quando dorme, il LED «respira» (altrimenti spento)</label>
+<label class="ck"><input type="checkbox" id="lo" onchange="save({led_on:this.checked?1:0})"> LED sotto il display (segue la faccia)</label>
+<label class="ck"><input type="checkbox" id="ln" onchange="save({led_night:this.checked?1:0})"> Quando dorme il LED «respira»</label>
 </section>
 
 <section>
-<h2>Luogo e ora</h2>
-<label>Cerca città (usa internet del telefono)</label>
+<h2>Notte</h2>
+<small>Di notte dorme e non si fa svegliare dal telefono. Stessa ora = notte disattivata.</small>
+<div class="row"><div><label for="nf">Dalle</label><input type="number" id="nf" min="0" max="23"></div><div><label for="nt">Alle</label><input type="number" id="nt" min="0" max="23"></div></div>
+<div class="row"><button class="pri" onclick="save({night_from:$('nf').value,night_to:$('nt').value})">Salva notte</button></div>
+</section>
+
+<section>
+<h2>Luogo e fuso</h2>
+<label for="city">Cerca città (usa internet del telefono)</label>
 <div class="row"><input id="city" placeholder="es. Padova"><button style="flex:0 0 90px" onclick="geo()">Cerca</button></div>
-<select id="geores" style="display:none;margin-top:8px" onchange="pick()"></select>
-<label>Nome mostrato</label><input id="place" maxlength="31">
-<div class="row"><div><label>Latitudine</label><input id="lat"></div><div><label>Longitudine</label><input id="lon"></div></div>
-<label>Fuso orario (POSIX TZ)</label>
-<select id="tzsel" onchange="if(this.value){tz.value=this.value;save({tz:this.value})}">
+<select id="geores" aria-label="Risultati" style="display:none;margin-top:8px" onchange="pick()"></select>
+<label for="place">Nome mostrato</label><input id="place" maxlength="31">
+<div class="row"><div><label for="lat">Latitudine</label><input id="lat"></div><div><label for="lon">Longitudine</label><input id="lon"></div></div>
+<label for="tzsel">Fuso orario</label>
+<select id="tzsel" onchange="if(this.value){$('tz').value=this.value}">
 <option value="">— preset —</option>
 <option value="CET-1CEST,M3.5.0,M10.5.0/3">Europa centrale (Roma)</option>
 <option value="GMT0BST,M3.5.0/1,M10.5.0">Regno Unito</option>
@@ -94,13 +179,13 @@ small{color:var(--mut)}
 <option value="PST8PDT,M3.2.0,M11.1.0">USA Ovest</option>
 <option value="UTC0">UTC</option>
 </select>
-<input id="tz" style="margin-top:8px">
-<div class="row" style="margin-top:10px"><button class="pri" onclick="save({place:place.value,lat:lat.value,lon:lon.value,tz:tz.value})">Salva luogo e ora</button></div>
+<label for="tz">Stringa POSIX TZ</label><input id="tz">
+<div class="row"><button class="pri" onclick="save({place:$('place').value,lat:$('lat').value,lon:$('lon').value,tz:$('tz').value})">Salva luogo e fuso</button></div>
 </section>
 
 <section>
 <h2>Telefono</h2>
-<p><small>F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sulla rete Wi-Fi di casa.</small></p>
+<small>F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.</small>
 <h3>Bluetooth</h3>
 <div class="kv" id="blest"></div>
 <p><small>Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l'abbinamento.</small></p>
@@ -111,38 +196,90 @@ small{color:var(--mut)}
 <div class="row"><button class="pri" onclick="phone('this')">Questo è il mio telefono</button><button onclick="if(confirm('Dimenticare il telefono Wi-Fi?'))phone('forget')">Dimentica</button></div>
 </section>
 
-<section>
-<h2>Wi-Fi</h2>
-<div class="row"><button onclick="scan()" id="scanb">Cerca reti</button></div>
-<select id="nets" style="display:none;margin-top:8px" onchange="ssid.value=this.value"></select>
+<section id="wifisec">
+<h2>Rete Wi-Fi</h2>
+<h3 style="margin-top:0">Reti salvate <small id="netcnt"></small></h3>
+<div id="saved"><small>Caricamento…</small></div>
+<small>Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.</small>
+<h3>Aggiungi o cambia rete</h3>
+<button id="scanb" onclick="scan()" style="width:100%">Cerca reti</button>
+<select id="nets" aria-label="Reti trovate" style="display:none;margin-top:8px" onchange="pickNet()"></select>
 <small>Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.</small>
-<label>Rete (SSID)</label><input id="ssid" maxlength="32" autocomplete="off">
-<label>Password</label><input id="pass" type="password" maxlength="64" placeholder="vuota = non cambiare" autocomplete="new-password">
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nopass" style="width:auto"> rete aperta (senza password)</label>
-<div class="row" style="margin-top:10px"><button class="pri" onclick="wifi()">Salva e riavvia</button></div>
+<label for="ssid">Rete (SSID)</label><input id="ssid" maxlength="32" autocomplete="off" oninput="updPass()">
+<label for="pass">Password</label><input id="pass" type="password" maxlength="64" placeholder="password" autocomplete="new-password">
+<label class="ck"><input type="checkbox" id="nopass"> rete aperta (senza password)</label>
+<small>Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.</small>
+<div class="row"><button class="pri" onclick="wifi()">Salva e riavvia</button></div>
 </section>
+</div>
+
+<div id="t-info" class="tab">
+<section>
+<h2>Versione</h2>
+<div class="kv" id="verkv"><span>Caricamento…</span><span></span></div>
+</section>
+<section>
+<h2>Rete</h2>
+<div class="kv" id="netkv"></div>
+</section>
+<section>
+<h2>Sistema</h2>
+<div class="kv" id="syskv"></div>
+</section>
+<section>
+<h2>Ora e meteo</h2>
+<div class="kv" id="wxkv"></div>
+</section>
+<section>
+<h2>Aggiungi alla schermata Home</h2>
+<p class="hint"><b>Android</b>: menu ⋮ del browser → «Aggiungi a schermata Home».<br><b>iPhone</b>: Condividi → «Aggiungi a Home».</p>
+</section>
+<footer id="foot">F1d0</footer>
+</div>
+
 </main>
-<div id="toast"></div>
+
+<nav>
+<a href="#home" data-t="home"><b>🐾</b>Cucciolo</a>
+<a href="#memories" data-t="memories"><b>📖</b>Ricordi</a>
+<a href="#settings" data-t="settings"><b>⚙️</b>Impostazioni</a>
+<a href="#info" data-t="info"><b>ℹ️</b>Info</a>
+</nav>
+<div id="toast" role="status"></div>
+
 <script>
-const MOODS=['idle','happy','surprised','sleepy','angry','sad','wink','suspicious','love'];
 const $=id=>document.getElementById(id);
-let first=true;
+const MOODS={idle:['😐','tranquillo'],happy:['😊','contento'],surprised:['😮','sorpreso'],sleepy:['😴','assonnato'],angry:['😠','arrabbiato'],sad:['😢','triste'],wink:['😉','ammicca'],suspicious:['🤨','sospettoso'],love:['😍','innamorato']};
+const NEEDS=[['energy','Energia','var(--en)'],['affection','Affetto','var(--af)'],['fun','Divertimento','var(--fu)']];
+const TABS=['home','memories','settings','info'];
+const ANIMALS=[['cat','gattino','🐱'],['dog','cagnolino','🐶'],['chick','pulcino','🐥'],['koala','koala','🐨'],['monkey','scimmietta','🐵'],['bunny','coniglietto','🐰'],['panda','panda','🐼'],['hamster','criceto','🐹'],['fox','volpina','🦊'],['bear','orsetto','🐻'],['penguin','pinguino','🐧'],['piglet','porcellino','🐷']];
+const CAT={idle:'🐱',happy:'😸',surprised:'🙀',sleepy:'😺',angry:'😾',sad:'😿',wink:'😼',suspicious:'😼',love:'😻'};
+const MONKEY={surprised:'🙊',sad:'🙈'};
+let cfgSsid='',animal='',saved=[],scanOpen={},last=null;
+const hash0=location.hash.slice(1);
+let tab='home',first=true,setup=false,ver='',busy={};
+
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2500)}
+// Single request in flight per endpoint: skip if the previous one is still pending.
+async function once(k,fn){if(busy[k])return;busy[k]=1;try{return await fn()}catch(e){}finally{busy[k]=0}}
 async function post(url,body){
-  const r=await fetch(url,{method:'POST',headers:{'X-F1d0':'1','Content-Type':'application/x-www-form-urlencoded'},body});
-  if(!r.ok){toast('Errore: '+await r.text());return null}
-  return r.json();
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'X-F1d0':'1','Content-Type':'application/x-www-form-urlencoded'},body});
+    if(!r.ok){const t=await r.text();toast(/password richiesta/i.test(t)?'Password richiesta: questa rete non è salvata, inseriscila':'Errore: '+t);return null}
+    return r.json();
+  }catch(e){toast('Scheda non raggiungibile');return null}
 }
 const enc=o=>Object.entries(o).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 async function save(o){const r=await post('/api/config',enc(o));if(r){toast(r.restart?'Salvato, riavvio…':'Salvato');refresh()}}
-function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(refresh)}
-function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast({pet:'Carezza!',play:'Si gioca!'}[a]||'Ok');setTimeout(()=>{refresh();diary()},800)}})}
-const NEEDS=[['energy','Energia','#ffd54f'],['affection','Affetto','#ff6fa8'],['fun','Divertimento','#4fc3f7']];
-async function diary(){try{const r=await fetch('/api/diary');const d=await r.json();$('diary').innerHTML=d.map(x=>'<li><time>'+(x.t?new Date(x.t*1000).toLocaleString('it-IT',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'—')+'</time>'+x.e.replace(/</g,'&lt;')+'</li>').join('')||'<li><small>Ancora niente da raccontare.</small></li>'}catch(e){}}
+function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(r=>{if(r)toast(m=='auto'?'Umore automatico':'Umore: '+MOODS[m][1]);refresh()})}
+const MSG={pet:'💜 Carezza!',play:'🎾 Si gioca!',stats:'Scheda sul display',qr:'QR sul display',yawn:'🥱 Sbadiglio',stretch:'🙆 Stiracchiata',look:'👀 Si guarda in giro',fly:'🪰 Moscerino!'};
+function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(MSG[a]||'Ok');setTimeout(()=>{refresh();if(tab=='memories')diary()},800)}})}
 function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(a=='this'?'Telefono registrato':'Fatto');refresh()})}
 function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(a=='pair'?'Accoppiamento aperto per 2 minuti':'Fatto');refresh()})}
 function wifi(){
-  if(!$('ssid').value){toast('Inserisci la rete');return}
+  const n=$('ssid').value;
+  if(!n){toast('Inserisci la rete');return}
+  if(!$('pass').value&&!$('nopass').checked&&!saved.includes(n)&&n!=cfgSsid){toast('Inserisci la password (o spunta «rete aperta»)');return}
   const o={ssid:$('ssid').value,pass:$('pass').value};if($('nopass').checked)o.nopass=1;
   save(o);
 }
@@ -153,11 +290,42 @@ async function scan(){
     const l=await r.json();const s=$('nets');s.innerHTML='<option value="">— scegli una rete ('+l.length+') —</option>';
     l.forEach(a=>{const o=document.createElement('option');o.value=a.ssid;
       const bars=a.rssi>-60?'▂▄▆█':a.rssi>-70?'▂▄▆':a.rssi>-80?'▂▄':'▂';
-      o.textContent=a.ssid+'  '+bars+' '+a.rssi+' dBm'+(a.open?' (aperta)':'');s.appendChild(o)});
+      scanOpen[a.ssid]=!!a.open;
+      o.textContent=a.ssid+'  '+bars+' '+a.rssi+' dBm'+(a.open?' (aperta)':'')+(saved.includes(a.ssid)?' ✓ salvata':'');s.appendChild(o)});
     s.style.display='block';
   }catch(e){toast('Scansione non riuscita, riprova')}
   b.disabled=false;b.textContent='Cerca reti';
 }
+function pickNet(){
+  const v=$('nets').value;$('ssid').value=v;$('pass').value='';
+  if(v&&scanOpen[v])$('nopass').checked=true;else if(v)$('nopass').checked=false;
+  updPass();
+}
+function updPass(){
+  const n=$('ssid').value;
+  $('pass').placeholder=saved.includes(n)?'salvata: lascia vuoto':'password';
+}
+function nets(){return once('nets',async()=>{
+  const j=await (await fetch('/api/networks')).json();
+  saved=(j.saved||[]).map(x=>x.ssid);
+  const el=$('saved');el.textContent='';
+  $('netcnt').textContent='('+saved.length+' di '+j.max+')';
+  if(!saved.length){const d=document.createElement('small');d.textContent='Nessuna rete salvata.';el.appendChild(d)}
+  (j.saved||[]).forEach(x=>{
+    const r=document.createElement('div'),n=document.createElement('span');r.className='net';
+    n.textContent=x.ssid;r.appendChild(n);
+    if(x.active){const b=document.createElement('em');b.textContent='in uso';n.appendChild(b)}
+    else{const c=document.createElement('button');c.textContent='Collega';
+      c.onclick=()=>{if(confirm('Collegarsi a «'+x.ssid+'»? F1d0 si riavvia.'))save({ssid:x.ssid,pass:''})};r.appendChild(c)}
+    if(!x.active){/* the network in use cannot be forgotten: the next boot would need its password */
+      const f=document.createElement('button');f.textContent='Dimentica';
+      f.onclick=()=>{if(!confirm('Dimenticare «'+x.ssid+'»?'))return;
+        post('/api/networks',enc({forget:x.ssid})).then(r=>{if(r)toast('Rete dimenticata');nets()})};
+      r.appendChild(f)}
+    el.appendChild(r);
+  });
+  updPass();
+})}
 async function geo(){
   const q=$('city').value.trim();if(!q)return;
   try{
@@ -169,49 +337,134 @@ async function geo(){
   }catch(e){toast('Ricerca non disponibile: inserisci le coordinate a mano')}
 }
 function pick(){const [n,la,lo]=JSON.parse($('geores').value);$('place').value=n;$('lat').value=la.toFixed(4);$('lon').value=lo.toFixed(4)}
-function kv(el,rows){el.innerHTML=rows.map(([k,v])=>'<span>'+k+'</span><span>'+v+'</span>').join('')}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Render key/value rows with textContent only (device strings are never parsed as HTML).
+function kv(id,rows){
+  const el=$(id);el.textContent='';
+  rows.forEach(([k,v])=>{[k,v].forEach(x=>{const s=document.createElement('span');s.textContent=x;el.appendChild(s)})});
+}
+const dur=x=>x>=86400?Math.round(x/86400)+' giorni':x>=3600?Math.round(x/3600)+' h':Math.round(x/60)+' min';
+function uptime(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return (d?d+' g ':'')+(d||h?h+' h ':'')+m+' min'}
+const sig=r=>r>-60?'ottimo':r>-70?'buono':r>-80?'discreto':'debole';
+
+// Bar rows: list of [label,color,value]; DOM built once per container.
+function bars(id,list){
+  const el=$(id);
+  if(el.children.length!=list.length){el.textContent='';list.forEach(([l,c])=>{
+    const d=document.createElement('div');d.className='need';
+    d.innerHTML='<span></span><div class="bar"><i></i></div><b></b>';
+    d.children[0].textContent=l;d.children[1].firstChild.style.background=c;el.appendChild(d);
+  })}
+  list.forEach(([,,v],i)=>{const d=el.children[i];d.children[1].firstChild.style.width=v+'%';d.children[2].textContent=v});
+}
+function renderMem(s){
+  const p=s.pet;if(!p)return;
+  $('mdays').textContent=p.age_d?p.age_d+(p.age_d==1?' giorno':' giorni'):'da poco';
+  $('mstage').textContent=p.stage;$('mchar').textContent='Carattere: '+p.character;
+  const T=[['Vivacità','var(--en)'],['Affettuosità','var(--af)'],['Sonno','#8c9eff'],['Curiosità','var(--fu)']];
+  bars('traits',T.map(([l,c],i)=>[l,c,p.traits[i]]));
+  const el=$('tiles');el.textContent='';
+  [['📅','Ci conosciamo dal',p.born?new Date(p.born*1000).toLocaleDateString('it-IT'):'—'],['💜','Carezze',p.pets],['🎾','Giochi',p.plays],
+   ['🪰','Moscerini',p.flies],['🏠','Ritorni a casa',p.arrivals],['⏳','Assenza più lunga',p.longest_away_s?dur(p.longest_away_s):'—']].forEach(([e,l,v])=>{
+    const t=document.createElement('div');t.className='tile';
+    const a=document.createElement('span');a.textContent=e;const g=document.createElement('strong');g.textContent=v;const b=document.createElement('b');b.textContent=l;
+    t.append(a,g,b);el.appendChild(t)});
+}
+function setIcon(a){
+  const e=(ANIMALS.find(x=>x[0]==a)||ANIMALS[0])[2];
+  $('fav').href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">'+e+'</text></svg>');
+}
+function markAnimal(a){document.querySelectorAll('#animals button').forEach(b=>b.classList.toggle('on',b.dataset.a==a))}
+function renderFace(s){
+  const a=s.cfg.animal||'cat',sl=!!(s.asleep||(s.pet&&s.pet.napping)),m=s.mood;
+  let f,b='';
+  if(a=='cat'){f=CAT[m]||CAT.idle}
+  else{
+    const e=ANIMALS.find(x=>x[0]==a);f=e?e[2]:'🐱';
+    if(a=='monkey'&&MONKEY[m])f=MONKEY[m];
+    else if(m!='idle'&&MOODS[m])b=MOODS[m][0];
+  }
+  if(sl)b='💤';
+  $('pface').textContent=f;$('pbadge').textContent=b;
+  const c=$('moodico').classList;c.toggle('zz',sl);c.toggle('bn',!sl&&(m=='happy'||m=='love'));
+  if(a!=animal){animal=a;setIcon(a);markAnimal(a)}
+}
+
 async function refresh(){
-  let s;try{s=await (await fetch('/api/status')).json()}catch(e){return}
-  const ns=['in connessione','connesso','configurazione'][s.net.state];
-  kv($('st'),[
-    ['Umore',esc(s.mood)+(s.asleep?' (dorme)':'')+(s.manual?' (manuale)':'')],
-    ['Ora',s.time||'non sincronizzata'],
-    ['Meteo',s.weather.valid?s.weather.temp.toFixed(1)+' °C, '+esc(s.weather.label)+(s.cfg.place?' — '+esc(s.cfg.place):''):(s.cfg.has_loc?'in attesa':'luogo non impostato')],
-    ['Wi-Fi',ns+(s.cfg.ssid?' «'+esc(s.cfg.ssid)+'»':'')+(s.net.ip?' — '+s.net.ip+' ('+s.net.rssi+' dBm)':'')+(s.net.why?' — '+esc(s.net.why)+' ('+s.net.reason+')':'')+(s.net.ap?' — AP di setup attivo':'')],
-    ['Memoria',(s.heap/1024).toFixed(0)+' KB liberi, acceso da '+Math.floor(s.uptime_s/60)+' min'],
-  ]);
-  if(s.cfg.name){$('ptitle').textContent=s.cfg.name;document.title=s.cfg.name}
-  if(s.pet){$('needs').innerHTML=NEEDS.map(([k,l,c])=>'<div class="need"><span>'+l+'</span><div class="bar"><i style="width:'+s.pet[k]+'%;background:'+c+'"></i></div><span>'+s.pet[k]+'</span></div>').join('');
-    $('petinfo').textContent=(s.pet.napping?'Sta facendo un pisolino. ':s.asleep?'Dorme. ':'')+'È un '+s.pet.stage+(s.pet.age_d?' di '+s.pet.age_d+(s.pet.age_d==1?' giorno.':' giorni.'):' nato da poco.');
-    const T=['Vivacità','Affettuosità','Sonno','Curiosità'];
-    kv($('charkv'),[['Carattere',s.pet.character]].concat(T.map((t,i)=>[t,s.pet.traits[i]+'/100'])));
-    const dur=x=>x>=86400?Math.round(x/86400)+' giorni':x>=3600?Math.round(x/3600)+' h':Math.round(x/60)+' min';
-    kv($('memkv'),[
-      ['Ci conosciamo dal',s.pet.born?new Date(s.pet.born*1000).toLocaleDateString('it-IT'):'—'],
-      ['Carezze',s.pet.pets],['Giochi',s.pet.plays],['Moscerini',s.pet.flies],['Ritorni a casa',s.pet.arrivals],
-      ['Assenza più lunga',s.pet.longest_away_s?dur(s.pet.longest_away_s):'—']]);}
-  kv($('wpst'),[
-    ['Telefono',s.wphone.set?(s.wphone.ip||'registrato'):'nessuno'],
-    ['In casa',s.wphone.set?(s.wphone.near?'sì':'no'):'—'],
-  ]);
-  kv($('blest'),[
+  const s=await once('status',async()=>(await fetch('/api/status')).json());
+  if(!s)return;
+  setup=s.net.state==2; // NET_SETUP: no credentials, setup AP only
+  const m=MOODS[s.mood]||['🙂',s.mood];
+  last=s;cfgSsid=s.cfg.ssid||'';renderFace(s);
+  const nm=s.cfg.name||'F1d0';$('ptitle').textContent=nm;document.title=nm;
+  $('moodtxt').textContent=m[1]+(s.pet&&s.pet.napping?' — sta facendo un pisolino':s.asleep?' — dorme':'')+(s.manual?' (umore forzato)':'');
+  document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mood));
+  if(s.pet){
+    bars('needs',NEEDS.map(([k,l,c])=>[l,c,s.pet[k]]));
+    $('petinfo').textContent=s.pet.stage+(s.pet.age_d?', '+s.pet.age_d+(s.pet.age_d==1?' giorno':' giorni'):', nato da poco');
+    if(tab=='memories')renderMem(s);
+  }
+  kv('wpst',[['Telefono',s.wphone.set?(s.wphone.ip||'registrato'):'nessuno'],['In casa',s.wphone.set?(s.wphone.near?'sì':'no'):'—']]);
+  kv('blest',[
     ['Telefoni abbinati',s.ble.bonded],
     ['Vicino',s.ble.near?'sì ('+s.ble.rssi+' dBm)':'no'+(s.ble.seen_s>=0?' (visto '+s.ble.seen_s+' s fa)':'')],
-    ['Accoppiamento',s.ble.pairing?'aperto':'chiuso'],
-  ]);
-  document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mood));
+    ['Accoppiamento',s.ble.pairing?'aperto':'chiuso']]);
+  const ns=['in connessione','connesso','configurazione'][s.net.state];
+  kv('netkv',[
+    ['Stato',ns+(s.net.ap?' — AP di setup attivo':'')],
+    ['Rete',s.cfg.ssid||'—'],
+    ['IP',s.net.ip||'—'],
+    ['Segnale',s.net.ip?s.net.rssi+' dBm ('+sig(s.net.rssi)+')':'—']].concat(s.net.why?[['Ultimo errore',s.net.why+' ('+s.net.reason+')']]:[]));
+  kv('wxkv',[
+    ['Ora',s.time||'non sincronizzata'],
+    ['Meteo',s.weather.valid?s.weather.temp.toFixed(1)+' °C, '+s.weather.label+(s.cfg.place?' — '+s.cfg.place:''):(s.cfg.has_loc?'in attesa':'luogo non impostato')]]);
   if(first){
     first=false;
     $('bright').value=s.cfg.bright;$('bv').textContent=s.cfg.bright;
     $('nf').value=s.cfg.night_from;$('nt').value=s.cfg.night_to;$('ia').checked=s.cfg.info_auto;$('lo').checked=s.cfg.led_on;$('ln').checked=s.cfg.led_night;
-    $('pname').value=s.cfg.name;
-    $('place').value=s.cfg.place;$('tz').value=s.cfg.tz;$('ssid').value=s.cfg.ssid;
+    $('pname').value=s.cfg.name;$('place').value=s.cfg.place;$('tz').value=s.cfg.tz;$('ssid').value=s.cfg.ssid;
     if(s.cfg.has_loc){$('lat').value=s.cfg.lat;$('lon').value=s.cfg.lon}
+    $('setupban').hidden=!setup;
+    updPass();
+    if(setup&&!hash0)show('settings',true);
   }
 }
-MOODS.forEach(m=>{const b=document.createElement('button');b.textContent=m;b.dataset.m=m;b.onclick=()=>mood(m);$('moods').appendChild(b)});
-refresh();setInterval(refresh,3000);diary();setInterval(diary,15000);
+function diary(){return once('diary',async()=>{
+  const d=await (await fetch('/api/diary')).json();const ul=$('diary');ul.textContent='';
+  d.forEach(x=>{const li=document.createElement('li'),t=document.createElement('time');
+    t.textContent=x.t?new Date(x.t*1000).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+    li.appendChild(t);li.appendChild(document.createTextNode(x.e));ul.appendChild(li)});
+  if(!d.length){const li=document.createElement('li');li.textContent='Ancora niente da raccontare.';ul.appendChild(li)}
+})}
+function version(){return once('ver',async()=>{
+  const v=await (await fetch('/api/version')).json();ver=v.version;
+  kv('verkv',[['Firmware',v.version],['Compilato',v.built],['ESP-IDF',v.idf],['Chip',v.chip+' '+v.rev],['Flash',v.flash_mb+' MB'],['MAC',v.mac]]);
+  kv('syskv',[['Acceso da',uptime(v.uptime_s)],['Memoria libera',(v.heap/1024).toFixed(0)+' KB'],['Minimo osservato',(v.heap_min/1024).toFixed(0)+' KB'],['Ultimo reset',v.reset]]);
+  $('foot').textContent='F1d0 '+v.version;
+})}
+
+function show(t,wifi){
+  if(!TABS.includes(t))t='home';
+  tab=t;
+  TABS.forEach(x=>$('t-'+x).classList.toggle('on',x==t));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t==t));
+  if(location.hash!='#'+t)history.replaceState(null,'','#'+t);
+  scrollTo(0,0);
+  if(t=='memories'){diary();if(last)renderMem(last)}
+  if(t=='settings')nets();
+  if(t=='info')version();
+  if(wifi)$('wifisec').scrollIntoView();
+}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+Object.keys(MOODS).forEach(m=>{const b=document.createElement('button');b.textContent=MOODS[m][0]+' '+MOODS[m][1];b.dataset.m=m;b.onclick=()=>mood(m);$('moods').appendChild(b)});
+ANIMALS.forEach(([id,l,e])=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=e;b.append(s,l);b.dataset.a=id;
+  b.onclick=()=>{animal='';markAnimal(id);save({animal:id})};$('animals').appendChild(b)});
+show(location.hash.slice(1)||'home');
+refresh();
+setInterval(()=>{if(!document.hidden)refresh()},3000);
+setInterval(()=>{if(!document.hidden){if(tab=='info')version();if(tab=='memories')diary()}},10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();if(tab=='info')version();if(tab=='memories')diary()}});
 </script>
 </body>
 </html>
