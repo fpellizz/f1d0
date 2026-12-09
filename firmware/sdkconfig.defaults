@@ -60,3 +60,10 @@ CONFIG_LV_USE_QRCODE=y
 
 # the Wi-Fi event handlers write the vault (NVS) on connect
 CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=3584
+
+# OTA from the web page: a new image must prove itself before it replaces the old one
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# OTA upload: a wider TCP receive window (8 segments) speeds up the transfer
+CONFIG_LWIP_TCP_WND_DEFAULT=11520
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=12

@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/icon.svg">
 <title>F1d0</title>
 <style>
+[hidden]{display:none!important} /* class rules such as .row{display:flex} would otherwise override the UA [hidden] rule */
 :root{--bg:#0f0f14;--card:#1a1a23;--card2:#23232f;--fg:#ececf2;--mut:#a0a0b0;--acc:#B15CFF;--en:#FFD54F;--af:#FF6FA8;--fu:#4FC3F7;--ok:#66d17a;--warn:#ffb74d}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
@@ -226,6 +227,16 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <h2 data-i18n="h_ver"></h2>
 <div class="kv" id="verkv"><span data-i18n="loading"></span><span></span></div>
 </section>
+<section id="otasec">
+<h2 data-i18n="h_ota"></h2>
+<p class="hint" id="otamsg" hidden></p>
+<div class="bar" id="otabar" hidden><i style="width:0;background:var(--acc)"></i></div>
+<button id="ghb" onclick="ghCheck()" style="width:100%;margin-top:8px" data-i18n="b_ghcheck"></button>
+<div class="row" id="ghrow" hidden><button class="pri" id="ghinst" onclick="ghInstall()"></button></div>
+<label for="otafile" data-i18n="l_otafile"></label><input id="otafile" type="file" accept=".bin,application/octet-stream">
+<div class="row"><button id="upb" onclick="otaUpload()" data-i18n="b_upload"></button></div>
+<small data-i18n="n_ota"></small>
+</section>
 <section>
 <h2 data-i18n="h_net"></h2>
 <div class="kv" id="netkv"></div>
@@ -280,7 +291,7 @@ n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa
 h_wifi:'Rete Wi-Fi',h_saved:'Reti salvate',loading:'Caricamento…',n_vault:'Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.',
 h_addnet:'Aggiungi o cambia rete',b_scan:'Cerca reti',al_nets:'Reti trovate',n_24:'Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.',
 l_ssid:'Rete (SSID)',l_pass:'Password',c_open:'rete aperta (senza password)',c_show:'mostra la password',n_reboot:'Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.',b_saverb:'Salva e riavvia',
-h_ver:'Versione',h_net:'Rete',h_sys:'Sistema',h_wx:'Ora e meteo',h_a2hs:'Aggiungi alla schermata Home',
+h_ver:'Versione',h_ota:'Aggiornamento',b_ghcheck:'Cerca aggiornamenti su GitHub',l_otafile:'Oppure carica un file .bin',b_upload:'Carica e aggiorna',n_ota:'Va bene sia f1d0.bin sia l\'immagine completa della release. Per installare va tenuto premuto il tasto su F1d0 per 1 secondo entro 30 s; impostazioni, ricordi e reti salvate restano. Se il nuovo firmware non parte, al riavvio torna quello di prima.',o_latest:'Hai già l\'ultima versione ({0}).',o_new:'Nuova versione {0} disponibile.',o_inst:'Installa {0}',o_noasset:'La release {0} non ha l\'immagine per questa scheda.',o_ghfail:'GitHub non raggiungibile dal telefono',o_nofile:'Scegli un file .bin',o_up:'Invio del file… {0}%',o_check:'F1d0 controlla il file…',o_dl:'F1d0 scarica da GitHub… {0}',o_confirm:'Su F1d0 tieni premuto il tasto per 1 secondo entro {0} s per installare {1} (una pressione breve annulla).',o_installing:'Installazione e riavvio…',o_done:'Aggiornato a {0}!',o_back:'F1d0 è ripartito con {0}: l\'aggiornamento non è stato installato.',o_err:'Aggiornamento non riuscito: {0}',h_net:'Rete',h_sys:'Sistema',h_wx:'Ora e meteo',h_a2hs:'Aggiungi alla schermata Home',
 n_a2hs:'<b>Android</b>: menu ⋮ del browser → «Aggiungi a schermata Home».<br><b>iPhone</b>: Condividi → «Aggiungi a Home».',
 // moods, animals, needs, traits
 m_idle:'tranquillo',m_happy:'contento',m_surprised:'sorpreso',m_sleepy:'assonnato',m_angry:'arrabbiato',m_sad:'triste',m_wink:'ammicca',m_suspicious:'sospettoso',m_love:'innamorato',
@@ -335,7 +346,7 @@ n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, an
 h_wifi:'Wi-Fi network',h_saved:'Saved networks',loading:'Loading…',n_vault:'Saved network passwords stay on F1d0, encrypted; this page never shows them.',
 h_addnet:'Add or change network',b_scan:'Scan networks',al_nets:'Networks found',n_24:'2.4 GHz networks only: the board cannot see 5 GHz ones.',
 l_ssid:'Network (SSID)',l_pass:'Password',c_open:'open network (no password)',c_show:'show password',n_reboot:'On save the board restarts and joins the new network; if it cannot within 45 s it reopens the setup Wi-Fi.',b_saverb:'Save and restart',
-h_ver:'Version',h_net:'Network',h_sys:'System',h_wx:'Time and weather',h_a2hs:'Add to Home screen',
+h_ver:'Version',h_ota:'Update',b_ghcheck:'Check GitHub for updates',l_otafile:'Or upload a .bin file',b_upload:'Upload and update',n_ota:'Both f1d0.bin and the full release image work. To install, hold the button on F1d0 for 1 second within 30 s; settings, memories and saved networks are kept. If the new firmware does not start, the previous one comes back on reboot.',o_latest:'You already have the latest version ({0}).',o_new:'New version {0} available.',o_inst:'Install {0}',o_noasset:'Release {0} has no image for this board.',o_ghfail:'GitHub not reachable from the phone',o_nofile:'Pick a .bin file',o_up:'Sending the file… {0}%',o_check:'F1d0 is checking the file…',o_dl:'F1d0 is downloading from GitHub… {0}',o_confirm:'On F1d0, hold the button for 1 second within {0} s to install {1} (a short press cancels).',o_installing:'Installing and restarting…',o_done:'Updated to {0}!',o_back:'F1d0 restarted with {0}: the update was not installed.',o_err:'Update failed: {0}',h_net:'Network',h_sys:'System',h_wx:'Time and weather',h_a2hs:'Add to Home screen',
 n_a2hs:'<b>Android</b>: browser ⋮ menu → «Add to Home screen».<br><b>iPhone</b>: Share → «Add to Home Screen».',
 m_idle:'calm',m_happy:'happy',m_surprised:'surprised',m_sleepy:'sleepy',m_angry:'angry',m_sad:'sad',m_wink:'winking',m_suspicious:'suspicious',m_love:'in love',
 a_cat:'kitten',a_dog:'puppy',a_chick:'chick',a_koala:'koala',a_monkey:'monkey',a_bunny:'bunny',a_panda:'panda',a_hamster:'hamster',a_fox:'fox',a_bear:'bear cub',a_penguin:'penguin',a_piglet:'piglet',
@@ -372,6 +383,7 @@ const nday=n=>n+' '+t(n==1?'day':'days');
 const DEV={
   'accensione':'power on','riavvio software':'software restart','crash (panic)':'crash (panic)','watchdog':'watchdog','calo di tensione':'brownout',
   'risveglio da deep sleep':'deep sleep wake-up','reset USB':'USB reset','reset JTAG':'JTAG reset','reset esterno':'external reset','sconosciuto':'unknown',
+  'file non valido':'invalid file','firmware per un altro chip':'firmware for another chip','non è un firmware di F1d0':'not an F1d0 firmware','scrittura non riuscita':'write failed','file incompleto':'incomplete file','file danneggiato o incompleto':'damaged or incomplete file','installazione non riuscita':'install failed','annullato: tasto non premuto':'cancelled: button not pressed','annullato dal tasto':'cancelled with the button','F1d0 si sta ancora avviando, riprova tra poco':'F1d0 is still starting up, try again shortly','aggiornamento annullato da poco, riprova tra un minuto':'update cancelled moments ago, try again in a minute','nessuna partizione OTA':'no OTA partition','memoria insufficiente':'out of memory','GitHub non raggiungibile':'GitHub not reachable','release non trovata':'release not found','download non riuscito':'download failed','download interrotto':'download interrupted','caricamento interrotto':'upload interrupted','aggiornamento già in corso':'update already running','versione non valida':'invalid version','aggiornamento non riuscito':'update failed',
   'rete non trovata (solo 2.4 GHz)':'network not found (2.4 GHz only)','password errata?':'wrong password?','connessione rifiutata':'connection refused','segnale perso':'signal lost','errore Wi-Fi':'Wi-Fi error',
   'Mi annoio...':'I\'m bored...','Mi sento un po\' solo':'I\'m feeling a bit lonely','Mi hai accarezzato':'You petted me','Abbiamo giocato!':'We played!','Sei arrivato!':'You\'re here!',
   'Te ne sei andato':'You left','Mi sono svegliato':'I woke up','Buonanotte':'Good night','Ero stanco: pisolino':'I was tired: nap time','Non c\'era nessuno: mi sono appisolato':'Nobody was around: I dozed off',
@@ -424,7 +436,7 @@ async function once(k,fn){if(busy[k])return;busy[k]=1;try{return await fn()}catc
 async function post(url,body){
   try{
     const r=await fetch(url,{method:'POST',headers:{'X-F1d0':'1','Content-Type':'application/x-www-form-urlencoded'},body});
-    if(!r.ok){const m=await r.text();const e=ERRS.find(x=>x[0].test(m));toast(e?t(e[1]):t('e_err',m));return null}
+    if(!r.ok){const m=await r.text();const e=ERRS.find(x=>x[0].test(m));toast(e?t(e[1]):t('e_err',dev(m)));return null}
     return r.json();
   }catch(e){toast(t('e_down'));return null}
 }
@@ -611,6 +623,67 @@ function renderVer(){
 }
 function version(){return once('ver',async()=>{verData=await (await fetch('/api/version')).json();renderVer()})}
 
+// ---- firmware update ----
+const REPO='fpellizz/f1d0';
+let ghTag='',ota=null,otaTimer=0,otaFrom='',otaWaitUntil=0;
+const semver=v=>{const m=/^v(\d+)\.(\d+)\.(\d+)/.exec(v||'');return m?m.slice(1).map(Number):null};
+const newer=(a,b)=>{const x=semver(a),y=semver(b);if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!=y[i])return x[i]>y[i];return false};
+function otaShow(msg,pct){
+  const m=$('otamsg');m.hidden=!msg;m.textContent=msg||'';
+  const b=$('otabar');b.hidden=pct==null;if(pct!=null)b.firstChild.style.width=Math.max(0,pct)+'%';
+}
+async function ghCheck(){
+  const b=$('ghb');b.disabled=true;$('ghrow').hidden=true;
+  try{
+    const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
+    if(!r.ok)throw 0;const j=await r.json();const tag=j.tag_name;
+    if(!ver){const v=await (await fetch('/api/version',{cache:'no-store'})).json();verData=v;renderVer()}
+    if(!newer(tag,ver)){otaShow(t('o_latest',tag));return}
+    if(!(j.assets||[]).some(a=>a.name=='f1d0-'+tag+'-esp32c6-8MB.bin')){otaShow(t('o_noasset',tag));return}
+    ghTag=tag;otaShow(t('o_new',tag));$('ghinst').textContent=t('o_inst',tag);$('ghrow').hidden=false;
+  }catch(e){otaShow(t('o_ghfail'))}
+  finally{b.disabled=false}
+}
+function ghInstall(){
+  if(!ghTag)return;$('ghrow').hidden=true;
+  post('/api/ota',enc({tag:ghTag})).then(r=>{if(r)otaRender(r)});
+}
+function otaUpload(){
+  const f=$('otafile').files[0];if(!f){toast(t('o_nofile'));return}
+  const x=new XMLHttpRequest();$('upb').disabled=true;clearTimeout(otaTimer);
+  x.open('POST','/api/ota');x.setRequestHeader('X-F1d0','1');x.setRequestHeader('Content-Type','application/octet-stream');
+  x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);otaShow(p<100?t('o_up',p):t('o_check'),p)}};
+  x.onload=()=>{$('upb').disabled=false;if(x.status==200){try{otaRender(JSON.parse(x.responseText))}catch(e){otaPoll()}}else otaShow(t('o_err',dev(x.responseText||'?')))};
+  x.onerror=()=>{$('upb').disabled=false;otaShow(t('o_err',t('e_down')))};
+  otaShow(t('o_up',0),0);x.send(f);
+}
+function otaRender(s){
+  ota=s;clearTimeout(otaTimer);
+  const act=!['idle','error'].includes(s.state);if(act)$('ghrow').hidden=true;$('upb').disabled=act;$('ghb').disabled=act;
+  if(s.state=='downloading')otaShow(t('o_dl',s.progress>=0?s.progress+'%':''),s.progress>=0?s.progress:0);
+  else if(s.state=='receiving')otaShow(t('o_up',s.progress),s.progress);
+  else if(s.state=='confirm')otaShow(t('o_confirm',s.confirm_s,s.version));
+  else if(s.state=='installing'){otaShow(t('o_installing'));otaFrom=s.running;otaWaitUntil=Date.now()+90000;otaTimer=setTimeout(otaBack,6000);return}
+  else if(s.state=='error')otaShow(t('o_err',dev(s.msg)));
+  else otaShow('');
+  if(['downloading','receiving','confirm'].includes(s.state))otaTimer=setTimeout(otaPoll,1000);
+}
+function otaPoll(){once('ota',async()=>{
+  try{const r=await fetch('/api/ota',{cache:'no-store'});otaRender(await r.json())}
+  catch(e){ // the board went away: after a confirm it is restarting into the new firmware
+    if(ota&&(ota.state=='confirm'||ota.state=='installing'))otaRender({...ota,state:'installing'});
+    else if(ota&&ota.state!='idle'&&ota.state!='error')otaTimer=setTimeout(otaPoll,3000)}
+})}
+// after the restart: wait for the board, then compare the version
+async function otaBack(){
+  try{
+    // the new image runs from the other slot; the same slot means it did not start (rollback)
+    const v=await (await fetch('/api/ota',{cache:'no-store'})).json();
+    if(v.running!=otaFrom){otaShow(t('o_done',v.current));setTimeout(()=>location.reload(),2500)}
+    else otaShow(t('o_back',v.current));
+  }catch(e){if(Date.now()<otaWaitUntil)otaTimer=setTimeout(otaBack,3000);else otaShow(t('o_err',t('e_down')))}
+}
+
 function show(x,wifi){
   if(!TABS.includes(x))x='home';
   tab=x;
@@ -620,7 +693,7 @@ function show(x,wifi){
   scrollTo(0,0);
   if(x=='memories'){diary();if(last)renderMem(last)}
   if(x=='settings')nets();
-  if(x=='info')version();
+  if(x=='info'){version();if(!ota||ota.state!='installing')otaPoll()}
   if(wifi)$('wifisec').scrollIntoView();
 }
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -644,7 +717,7 @@ function applyLang(){
   document.querySelectorAll('[data-i18n-aria]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.i18nAria)));
   buildChips();
   if(last){render(last);if(tab=='memories')renderMem(last)}
-  renderNets();renderScan();renderDiary();renderVer();updPass();
+  renderNets();renderScan();renderDiary();renderVer();updPass();if(ota&&ota.state!='installing')otaRender(ota);
 }
 function setLang(l){lang=l;try{localStorage.setItem('f1d0.lang',l)}catch(e){}applyLang()}
 

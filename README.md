@@ -34,6 +34,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purp
 - 🔐 **Saved Wi-Fi networks**: passwords are encrypted at rest with AES-256-GCM. This protects against someone reading a dump of the flash; it does **not** protect against someone who physically holds the board, since the key lives on the same device.
 - 🐱 **Pick its animal** for the web app (kitten, puppy, chick, koala, monkey, bunny, panda, hamster, fox, bear cub, penguin, piglet); the face follows the mood.
 - 🌐 **Web app** with 4 tabs (Pet, Memories, Settings, Info), Italian / English (from the browser language, switchable in Settings), and an add-to-home-screen shortcut.
+- ⬆️ **Firmware updates from the web app**: upload a `.bin` (app-only or the full release image) or let F1d0 download the latest GitHub release itself. The new firmware is installed only after you press the BOOT button on the board within 30 s, and if it fails to start the previous one comes back (rollback). Settings, memories and saved networks are kept.
 - 🔘 **Button gestures** (see [Using it](#using-it)).
 
 ## Hardware
@@ -91,7 +92,7 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `nvs` | 24 KB |
 | `otadata` | 8 KB |
 | `phy_init` | 4 KB |
-| `ota_0`, `ota_1` | 3 MB each (OTA slots reserved, **OTA update not implemented yet**) |
+| `ota_0`, `ota_1` | 3 MB each (two app slots for OTA updates) |
 | `storage` | 1.9 MB |
 
 ### Or flash a prebuilt image
@@ -147,6 +148,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | GET | `/api/diary` | Diary entries |
 | GET | `/api/scan` | Wi-Fi scan |
 | GET / POST | `/api/networks` | List / manage saved Wi-Fi networks |
+| GET / POST | `/api/ota` | Update status / upload an image (`application/octet-stream`) or download a release (`tag=vX.Y.Z`) |
 | POST | `/api/mood` | Force a mood |
 | POST | `/api/info` | Show the info screen |
 | POST | `/api/act` | Care actions (pet, play, scenes) |
@@ -171,6 +173,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | `firmware/main/button.c` | BOOT button gestures |
 | `firmware/main/settings.c` | Persistent settings (NVS) |
 | `firmware/main/wifi_vault.c` | Encrypted storage of Wi-Fi passwords |
+| `firmware/main/ota.c` | Firmware update (upload, GitHub download, button confirm, rollback) |
 | `firmware/main/net.c`, `captive_dns.c` | Wi-Fi station/AP, SNTP, mDNS, captive DNS |
 | `firmware/main/web.c`, `web/index.html` | HTTP server and the single-page web app |
 | `firmware/main/weather.c` | Open-Meteo client |
@@ -183,13 +186,14 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 
 - [ ] Audio (I2S amplifier + microphone): sounds and voices for the pet
 - [ ] Enable and validate the mmWave radar with the real sensor
-- [ ] OTA updates (partitions already reserved)
 
 ## Notes and limitations
 
 - **No PSRAM**: LVGL runs with a 64 KB pool. Avoid object rotation/scale transforms (each allocates an ARGB layer from the pool and can exhaust it, hanging the LVGL task); animate position/size instead.
 - The web app is served over **plain HTTP** with no authentication beyond the anti-CSRF header. Keep the device on a trusted network.
 - **2.4 GHz Wi-Fi only.**
+- **OTA rollback** needs the bootloader of v0.9.0 or later: a board first flashed with an older image still updates over the air, but without rollback until it is flashed once over USB.
+- An OTA upload takes about 40-60 s (the BLE scan is paused meanwhile).
 
 ## License
 

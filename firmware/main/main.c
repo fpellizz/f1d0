@@ -25,6 +25,7 @@
 #include "panel.h"
 #include "led.h"
 #include "net.h"
+#include "ota.h"
 #include "radar.h"
 #include "settings.h"
 #include "weather.h"
@@ -184,9 +185,9 @@ static void apply_zzz(bool on)
 static void apply_panel(panel_t panel, bool refresh)
 {
     static panel_t shown = PANEL_NONE;
-    if ((panel != shown || (refresh && panel == PANEL_STATS)) && lvgl_port_lock(0)) {
+    if ((panel != shown || (refresh && (panel == PANEL_STATS || panel == PANEL_OTA))) && lvgl_port_lock(0)) {
         if (panel != shown) {
-            static const char *const NAMES[] = {"none", "stats", "qr wifi", "qr web"};
+            static const char *const NAMES[] = {"none", "stats", "qr wifi", "qr web", "ota"};
             ESP_LOGI(TAG, "panel=%s", NAMES[panel]);
             panel_show(panel);
             shown = panel;
@@ -255,6 +256,8 @@ static bool in_night(const settings_t *cfg)
  *   otherwise                                    idle
  * The info screen (clock, weather) replaces the face on long press, on request, and now and then.
  */
+static bool s_web_ok;   /* web server up: part of "this firmware works" for the OTA rollback */
+
 static void behaviour_loop(void)
 {
     bool asleep = false;
@@ -312,6 +315,26 @@ static void behaviour_loop(void)
             last_button = now;
         }
         const bool pressed = btn != BUTTON_NONE;    /* any use of the button counts as presence */
+
+        /* firmware update waiting on screen: a long press installs it (a deliberate gesture,
+         * not the petting press), a short or double press cancels it; nothing else reacts */
+        ota_tick();
+        if (btn != BUTTON_NONE && ota_waiting_confirm()) {
+            if (btn == BUTTON_LONG || btn == BUTTON_HOLD_STATS || btn == BUTTON_HOLD_QR) {
+                ota_confirm();
+            } else if (btn == BUTTON_SHORT || btn == BUTTON_DOUBLE) {
+                ota_cancel();
+            }
+            btn = BUTTON_NONE;
+        }
+        ble_presence_pause(ota_busy());     /* the BLE scan halves the Wi-Fi throughput */
+        /* keep this firmware (cancel the rollback) only once it has proved itself: network up
+         * (home Wi-Fi or setup AP) and web server running, after 30 s */
+        static bool ota_checked;
+        if (!ota_checked && s_web_ok && (net.state == NET_CONNECTED || net.ap_on) && now_us > 30 * 1000000LL) {
+            ota_mark_valid();
+            ota_checked = true;
+        }
 
         /* full-screen panels: 5 s hold = stats, 10 s hold = QR codes; any press closes them */
         if (btn == BUTTON_HOLD_STATS) {
@@ -576,8 +599,9 @@ static void behaviour_loop(void)
         apply_rainbow(rainbow_on);
 
         /* backlight */
-        apply_panel(panel, refresh);
-        const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info && panel == PANEL_NONE;
+        const panel_t shown_panel = ota_busy() || ota_waiting_confirm() ? PANEL_OTA : panel;
+        apply_panel(shown_panel, refresh);
+        const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info && shown_panel == PANEL_NONE;
         apply_brightness(dim ? BRIGHT_ASLEEP : cfg.brightness);
         apply_zzz(dim);
 
@@ -680,7 +704,8 @@ void app_main(void)
     if (net_start(on_wifi_connected) != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi unavailable");
     } else {
-        if (web_start() != ESP_OK) {
+        s_web_ok = web_start() == ESP_OK;
+        if (!s_web_ok) {
             ESP_LOGE(TAG, "web server unavailable");
         }
         if (phone_wifi_start() != ESP_OK) {

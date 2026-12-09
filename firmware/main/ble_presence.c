@@ -58,6 +58,8 @@ static int s_neg_next;
 static bool s_announced;            /* "first match" logged, waiting for "lost" */
 static bool s_pairing_pending;      /* pairing requested before host sync */
 static int16_t s_rssi_q4;           /* smoothed RSSI, x16 fixed point */
+static volatile bool s_paused;      /* scanning paused (firmware update needs the radio) */
+static bool s_started;              /* ble_presence_init() done */
 
 static struct ble_npl_event s_ev_pair, s_ev_forget;
 static struct ble_npl_callout s_co_pair_end, s_co_sweep;
@@ -226,6 +228,9 @@ static void on_adv(const ble_addr_t *addr, int8_t rssi)
 
 static void scan_start(void)
 {
+    if (s_paused) {
+        return;
+    }
     struct ble_gap_disc_params p = {
         .itvl = SCAN_ITVL,
         .window = SCAN_WINDOW,
@@ -499,6 +504,7 @@ esp_err_t ble_presence_init(void)
     }
 
     ble_hs_cfg.reset_cb = on_reset;
+    s_started = true;
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.store_status_cb = ble_store_util_status_rr;  /* full: drop oldest bond */
     ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;
@@ -577,4 +583,21 @@ void ble_presence_get(ble_presence_t *out)
     portEXIT_CRITICAL(&s_lock);
     out->near = out->last_seen_us != 0 &&
                 esp_timer_get_time() - out->last_seen_us < (int64_t)BLE_PRESENCE_TIMEOUT_MS * 1000;
+}
+
+void ble_presence_pause(bool pause)
+{
+    if (!s_started || pause == s_paused) {
+        return;
+    }
+    s_paused = pause;
+    if (!ble_hs_synced()) {
+        return;     /* on_sync starts the scan (or not) by itself */
+    }
+    if (pause) {
+        ble_gap_disc_cancel();
+    } else {
+        scan_start();
+    }
+    ESP_LOGI(TAG, "scan %s", pause ? "paused" : "resumed");
 }
