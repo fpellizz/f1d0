@@ -109,12 +109,17 @@ static void commit_task(void *arg)
     vTaskDelete(NULL);
 }
 
-/* The configured network is not around: look for another saved one and switch to it. */
+/* Scan and join the best saved network in range: the configured one if it is around, otherwise
+ * the strongest other saved one. Runs at boot (arg != NULL: connect right away) and when the
+ * configured network keeps not being found. */
 static void pick_task(void *arg)
 {
-    (void)arg;
+    const bool boot = arg != NULL;
     const wifi_scan_config_t scan = {.show_hidden = false};
     char best[33] = "";
+    bool cfg_seen = false;
+    settings_t cfg;
+    settings_get(&cfg);
     if (esp_wifi_scan_start(&scan, true) == ESP_OK) {
         uint16_t n = 20;
         wifi_ap_record_t *recs = calloc(n, sizeof(*recs));
@@ -123,6 +128,7 @@ static void pick_task(void *arg)
             const int ns = vault_list(saved, VAULT_MAX);
             int best_rssi = -127;
             for (int i = 0; i < n; i++) {
+                cfg_seen |= strcmp((const char *)recs[i].ssid, cfg.ssid) == 0;
                 for (int j = 0; j < ns; j++) {
                     if (strcmp((const char *)recs[i].ssid, saved[j]) == 0 && recs[i].rssi > best_rssi) {
                         best_rssi = recs[i].rssi;
@@ -136,18 +142,18 @@ static void pick_task(void *arg)
         free(recs);
     }
 
-    settings_t cfg;
-    settings_get(&cfg);
-    if (best[0] && strcmp(best, cfg.ssid) != 0 && vault_get(best, cfg.pass, sizeof(cfg.pass))) {
+    if (!cfg_seen && best[0] && strcmp(best, cfg.ssid) != 0 && vault_get(best, cfg.pass, sizeof(cfg.pass))) {
         ESP_LOGI(TAG, "\"%s\" not around, trying saved network \"%s\"", cfg.ssid, best);
         set_sta(best, cfg.pass);
         strlcpy(s_override, best, sizeof(s_override));
         s_override_fail = 0;
+    } else if (boot) {
+        ESP_LOGI(TAG, "scan: \"%s\" %s", cfg.ssid, cfg_seen ? "in range" : "not in range, no other saved network around");
     }
     memset(cfg.pass, 0, sizeof(cfg.pass));
     s_not_found = 0;
     s_picking = false;
-    esp_timer_start_once(s_retry_timer, RETRY_MIN_MS * 1000ULL);
+    esp_timer_start_once(s_retry_timer, (boot ? 10 : RETRY_MIN_MS) * 1000ULL);
     vTaskDelete(NULL);
 }
 
@@ -182,7 +188,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     (void)arg;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         if (s_sta_enabled) {
-            esp_wifi_connect();
+            /* more than one saved network: look around first and join the one that is in range */
+            s_picking = vault_count() > 1;
+            if (s_picking) {
+                s_picking = xTaskCreate(pick_task, "wifi_pick", 4096, (void *)1, 4, NULL) == pdPASS;
+            }
+            if (!s_picking) {
+                esp_wifi_connect();
+            }
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED && s_sta_enabled) {
         const wifi_event_sta_disconnected_t *e = data;
