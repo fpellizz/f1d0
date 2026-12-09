@@ -32,6 +32,9 @@ typedef enum {
     FACE_SCENE_STRETCH,     /* eyes squeezed shut, stretch up, pop open */
     FACE_SCENE_LOOK_AROUND, /* left, right, up, back */
     FACE_SCENE_FLY,         /* a fly wanders on screen, the eyes follow it */
+    FACE_SCENE_DOZE,        /* eyelids sink, it jerks awake and looks around, twice */
+    FACE_SCENE_DIZZY,       /* eyes roll in circles after playing, then a blink */
+    FACE_SCENE_SNEEZE,      /* head back, squint, "ah..." then a sneeze with a droplet */
     FACE_SCENE_COUNT,
 } face_scene_t;
 

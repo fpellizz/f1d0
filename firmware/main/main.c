@@ -506,6 +506,9 @@ static void behaviour_loop(void)
                          : w.kind == WEATHER_CLEAR                           ? FACE_MOOD_HAPPY
                                                                              : FACE_MOOD_SURPRISED;
                 fidget_until = now + FIDGET_LEN_MS;
+                if (w.kind == WEATHER_RAIN || w.kind == WEATHER_SNOW || w.kind == WEATHER_FOG) {
+                    pending_scene = FACE_SCENE_SNEEZE;      /* damp air: a sneeze after the sad face */
+                }
             }
             last_weather = w.kind;
         }
@@ -529,6 +532,13 @@ static void behaviour_loop(void)
             mood = FACE_MOOD_SURPRISED;
         } else if (greeting && now - greet_start < GREET_MS) {
             mood = FACE_MOOD_HAPPY;
+        } else if (play_until && (int32_t)(play_until - now) <= 0 && !asleep) {
+            /* play just ended: two times out of three a dizzy spell */
+            play_until = 0;
+            if (esp_random() % 3) {
+                pending_scene = FACE_SCENE_DIZZY;
+            }
+            mood = FACE_MOOD_IDLE;
         } else if ((int32_t)(play_until - now) > 0) {
             static const face_mood_t play[] = {FACE_MOOD_HAPPY, FACE_MOOD_WINK, FACE_MOOD_SURPRISED, FACE_MOOD_HAPPY};
             mood = play[(now / PLAY_STEP_MS) % 4];
@@ -564,6 +574,14 @@ static void behaviour_loop(void)
                 pending_scene = FACE_SCENE_NONE;
             } else if (mood == FACE_MOOD_IDLE && !info_requested && panel == PANEL_NONE && !face_scene_active()) {
                 start_scene(pending_scene);
+                /* no idle mood change on top of it: any face_set_mood() would cut the scene short
+                 * (scenes chosen by mind_pick_scene already push next_fidget; these come from
+                 * events or the web page) */
+                const uint32_t after = now + face_scene_duration_ms(pending_scene) + FIDGET_MIN_MS;
+                if ((int32_t)(after - next_fidget) > 0) {
+                    next_fidget = after;
+                }
+                fidget_until = 0;
                 pending_scene = FACE_SCENE_NONE;
             }
         }
