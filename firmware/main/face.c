@@ -338,9 +338,12 @@ static const uint32_t s_scene_ms[FACE_SCENE_COUNT] = {
     [FACE_SCENE_STRETCH] = 2300,
     [FACE_SCENE_LOOK_AROUND] = 3200,
     [FACE_SCENE_FLY] = 7000,
+    [FACE_SCENE_DOZE] = 4600,
+    [FACE_SCENE_DIZZY] = 2800,
+    [FACE_SCENE_SNEEZE] = 2600,
 };
 static const char *const s_scene_names[FACE_SCENE_COUNT] = {
-    "none", "yawn", "stretch", "look_around", "fly",
+    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze",
 };
 
 /* value of a segment [t0,t1] going a -> b, eased; outside: clamped */
@@ -372,6 +375,29 @@ static void stop_state_anims(void)
     }
 }
 
+/* round "O" mouth of the given diameter (hidden when tiny), as in the yawn */
+static void o_mouth(int32_t size, uint32_t color)
+{
+    if (size > 2) {
+        lv_obj_set_size(s_mouth, size, size * 5 / 4);
+        lv_arc_set_angles(s_mouth, 0, 360);
+        lv_obj_set_style_arc_color(s_mouth, lv_color_hex(color), LV_PART_INDICATOR);
+        s_mouth_y = 40 + size / 4;
+        lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/* the small round object: a fly (grey) or a droplet (light blue) */
+static void small_dot(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color)
+{
+    lv_obj_set_style_bg_color(s_fly, lv_color_hex(color), 0);
+    lv_obj_set_size(s_fly, w, h);
+    lv_obj_align(s_fly, LV_ALIGN_CENTER, x, y);
+    lv_obj_remove_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void scene_frame(uint32_t t)
 {
     const mood_style_t *st = &s_styles[s_mood];
@@ -389,15 +415,7 @@ static void scene_frame(uint32_t t)
             s_base_y = seg(t, 2100, 2500, y0 - 8, y0);
         }
         s_mouth_size = t < 1700 ? seg(t, 200, 900, 8, 44) : seg(t, 1700, 2200, 44, 0);
-        if (s_mouth_size > 2) {
-            lv_obj_set_size(s_mouth, s_mouth_size, s_mouth_size * 5 / 4);
-            lv_arc_set_angles(s_mouth, 0, 360);
-            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
-            s_mouth_y = 40 + s_mouth_size / 4;
-            lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
-        }
+        o_mouth(s_mouth_size, st->color);
         break;
     }
     case FACE_SCENE_STRETCH: {
@@ -445,11 +463,80 @@ static void scene_frame(uint32_t t)
             fy -= (t - 6000) * 0.12f;
         }
         const int32_t wing = (t / 60) % 2 ? 9 : 6;   /* buzzing */
-        lv_obj_set_size(s_fly, wing, 6);
-        lv_obj_align(s_fly, LV_ALIGN_CENTER, (int32_t)fx, (int32_t)fy);
-        lv_obj_remove_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+        small_dot((int32_t)fx, (int32_t)fy, wing, 6, 0xD8D8D8);
         s_gaze_x = clamp32((int32_t)(fx * 0.28f), -32, 32);
         s_gaze_y = clamp32((int32_t)((fy - s_base_y) * 0.3f), -18, 14);
+        break;
+    }
+    case FACE_SCENE_DOZE: {
+        /* two rounds of: eyelids sink slowly and the head droops, then a jerk awake */
+        const uint32_t r = t < 2300 ? t : t - 2300;    /* time inside the round */
+        const int32_t low = t < 2300 ? 14 : 10;         /* the second time it goes deeper */
+        int32_t h, y;
+        if (r < 1400) {
+            h = seg(r, 0, 1400, h0, low);
+            y = seg(r, 0, 1400, y0, y0 + 10);
+        } else if (r < 1550) {                          /* jerk: eyes wide, head up */
+            h = seg(r, 1400, 1550, low, h0 * 115 / 100);
+            y = seg(r, 1400, 1550, y0 + 10, y0 - 6);
+        } else {
+            h = seg(r, 1700, 2200, h0 * 115 / 100, h0);
+            y = seg(r, 1700, 2200, y0 - 6, y0);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_base_y = y;
+        /* after each jerk: a quick "did anyone see that?" glance */
+        s_gaze_x = r < 1550 ? 0 : r < 1800 ? seg(r, 1550, 1700, 0, -22) : seg(r, 1800, 2050, -22, 22);
+        if (r >= 2050) {
+            s_gaze_x = seg(r, 2050, 2250, 22, 0);
+        }
+        break;
+    }
+    case FACE_SCENE_DIZZY: {
+        /* eyes roll in circles, the two eyes squash out of phase, a wobbly "o" mouth */
+        const float ft = t / 1000.0f;
+        const float fade = t < 2000 ? 1.0f : t < 2400 ? (2400 - t) / 400.0f : 0.0f;
+        s_gaze_x = (int32_t)(16.0f * fade * cosf(ft * 9.0f));
+        s_gaze_y = (int32_t)(11.0f * fade * sinf(ft * 9.0f));
+        const float sq = 0.16f * fade * sinf(ft * 7.0f);
+        s_eye_h[0] = (int32_t)(h0 * (0.86f + sq));
+        s_eye_h[1] = (int32_t)(h0 * (0.86f - sq));
+        if (t >= 2400) {
+            s_eye_h[0] = s_eye_h[1] = seg(t, 2400, 2700, h0 * 86 / 100, h0);
+        }
+        o_mouth(t < 2300 ? 14 + (int32_t)(4.0f * sinf(ft * 11.0f)) : 0, st->color);
+        /* "phew": a blink at the end */
+        s_blink = (t > 2450 && t < 2650) ? seg(t, 2450, 2550, 0, 1000) - seg(t, 2550, 2650, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_SNEEZE: {
+        /* "ah... ah...": head back, eyes narrowing, mouth opening; then "CHOO": a jerk forward */
+        int32_t h, y, m;
+        if (t < 900) {
+            h = seg(t, 0, 900, h0, h0 * 45 / 100);
+            y = seg(t, 0, 900, y0, y0 - 16);
+            m = seg(t, 100, 900, 4, 18) + ((t / 120) % 2 ? 2 : 0);   /* trembling */
+        } else if (t < 1050) {
+            h = seg(t, 900, 1050, h0 * 45 / 100, 8);
+            y = seg(t, 900, 1050, y0 - 16, y0 + 16);
+            m = 30;
+        } else {
+            h = seg(t, 1500, 1900, 8, h0);
+            y = seg(t, 1300, 1900, y0 + 16, y0);
+            m = seg(t, 1050, 1300, 30, 0);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_base_y = y;
+        o_mouth(m, st->color);
+        if (t >= 1000 && t < 1800) {                  /* a droplet flies off to the lower right */
+            const float dt = (t - 1000) / 1000.0f;
+            small_dot((int32_t)(18.0f + 160.0f * dt), (int32_t)(s_base_y + 44 - 50.0f * dt + 150.0f * dt * dt), 7, 9,
+                      0x8FD3FF);
+        } else {
+            lv_obj_add_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+        }
+        /* a relieved blink */
+        s_blink = (t > 2150 && t < 2350) ? seg(t, 2150, 2250, 0, 1000) - seg(t, 2250, 2350, 0, 1000) : 0;
         break;
     }
     default:

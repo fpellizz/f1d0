@@ -515,8 +515,10 @@ face_scene_t mind_pick_scene(void)
     const int stretch = st.energy > 60 ? (int)(10 * lively) : 0;
     const int look = (int)(20 * curious);
     const int fly = (int)((st.fun < 50 ? 30 : 10) * curious);
+    const int doze = st.energy < 30 ? 40 : 0;          /* tired: nods off on its feet */
+    const int sneeze = 3;                               /* every now and then */
     const int none = (int)(90 / lively);
-    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + none));
+    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + doze + sneeze + none));
     if ((r -= yawn) < 0) {
         return FACE_SCENE_YAWN;
     }
@@ -528,6 +530,12 @@ face_scene_t mind_pick_scene(void)
     }
     if ((r -= fly) < 0) {
         return FACE_SCENE_FLY;
+    }
+    if ((r -= doze) < 0) {
+        return FACE_SCENE_DOZE;
+    }
+    if ((r -= sneeze) < 0) {
+        return FACE_SCENE_SNEEZE;
     }
     return FACE_SCENE_NONE;
 }
