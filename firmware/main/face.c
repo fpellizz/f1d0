@@ -37,6 +37,11 @@
 #define HEART_SS         3      /* supersampling per axis for anti-aliasing */
 #define BEAT_PX          5      /* heartbeat bounce */
 #define BEAT_MS          320
+#define RAINBOW_IN       120    /* fart cloud: radii of the rainbow seen through it */
+#define RAINBOW_BAND     15
+#define RAINBOW_OUT      (RAINBOW_IN + 6 * RAINBOW_BAND)
+#define RAINBOW_DY       158    /* its centre, below the cloud origin */
+enum { BOOK_COVER, BOOK_PAGES, BOOK_SPINE, BOOK_TITLE, BOOK_TITLE2, BOOK_TURN, BOOK_PARTS };
 
 typedef enum {
     MOUTH_NONE = 0,
@@ -111,6 +116,10 @@ static lv_obj_t *s_mouth;
 static lv_obj_t *s_heart[2];
 static lv_obj_t *s_fly;
 static lv_obj_t *s_zzz[3];
+static lv_obj_t *s_book[BOOK_PARTS];  /* thick lines: the book is seen from the back, tilted */
+static lv_obj_t *s_puff[18];    /* cloud: 6 white circles (rim), 6 black (inside), 6 rainbow-filled */
+static lv_grad_dsc_t s_puff_grad[6];
+static lv_obj_t *s_prrr;
 
 /* Heart sprite, rendered once at boot, shared by both canvases (RGB565) */
 static uint16_t s_heart_buf[HEART_W * HEART_H];
@@ -126,8 +135,12 @@ static int32_t s_lid_angle;     /* degrees */
 static int32_t s_lid_drop[2];
 static int32_t s_mouth_y;
 static int32_t s_beat;          /* heartbeat bounce, px */
+static int32_t s_roll_x;        /* rolling scene: horizontal offset of the whole face, px */
+static int32_t s_roll_deg10;    /* rolling scene: rotation of the eyes around the centre, 0.1 deg */
+static int32_t s_roll_pct = 100;/* rolling scene: eye spacing, % */
 
 static lv_point_precise_t s_lid_pts[2][2];   /* must outlive the lv_line objects */
+static lv_point_precise_t s_book_pts[BOOK_PARTS][2];
 
 static face_mood_t s_mood = FACE_MOOD_IDLE;
 static uint32_t s_next_blink_ms;
@@ -146,8 +159,19 @@ static void apply_layout(void)
         if (h < BLINK_MIN_H) {
             h = BLINK_MIN_H;
         }
-        lv_obj_set_size(s_eye[i], s_eye_w, h);
-        lv_obj_align(s_eye[i], LV_ALIGN_CENTER, x, y);
+        if (s_roll_deg10 || s_roll_x || s_roll_pct != 100) {
+            /* rolling: the eye positions turn around the face centre (objects are never
+             * rotated: an axis-aligned box of the turned eye is drawn instead) */
+            const float a = s_roll_deg10 * 3.14159265f / 1800.0f;
+            const float c = cosf(a), sn = sinf(a);
+            const float px = x * s_roll_pct / 100.0f, py = (float)y;
+            const float ac = fabsf(c), as = fabsf(sn);
+            lv_obj_set_size(s_eye[i], (int32_t)(ac * s_eye_w + as * h), (int32_t)(as * s_eye_w + ac * h));
+            lv_obj_align(s_eye[i], LV_ALIGN_CENTER, (int32_t)(px * c - py * sn) + s_roll_x, (int32_t)(px * sn + py * c));
+        } else {
+            lv_obj_set_size(s_eye[i], s_eye_w, h);
+            lv_obj_align(s_eye[i], LV_ALIGN_CENTER, x, y);
+        }
 
         /*
          * Lid: a thick stroke whose lower edge passes `drop` px below the open eye
@@ -341,9 +365,12 @@ static const uint32_t s_scene_ms[FACE_SCENE_COUNT] = {
     [FACE_SCENE_DOZE] = 4600,
     [FACE_SCENE_DIZZY] = 2800,
     [FACE_SCENE_SNEEZE] = 2600,
+    [FACE_SCENE_ROLL] = 4800,
+    [FACE_SCENE_READ] = 7600,
+    [FACE_SCENE_FART] = 4400,
 };
 static const char *const s_scene_names[FACE_SCENE_COUNT] = {
-    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze",
+    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze", "roll", "read", "fart",
 };
 
 /* value of a segment [t0,t1] going a -> b, eased; outside: clamped */
@@ -387,6 +414,16 @@ static void o_mouth(int32_t size, uint32_t color)
     } else {
         lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
     }
+}
+
+/* one part of the book: a thick line between two points in screen coordinates */
+static void book_bar(int part, float x0, float y0, float x1, float y1)
+{
+    lv_obj_invalidate(s_book[part]);
+    s_book_pts[part][0] = (lv_point_precise_t){x0, y0};
+    s_book_pts[part][1] = (lv_point_precise_t){x1, y1};
+    lv_line_set_points(s_book[part], s_book_pts[part], 2);
+    lv_obj_remove_flag(s_book[part], LV_OBJ_FLAG_HIDDEN);
 }
 
 /* the small round object: a fly (grey) or a droplet (light blue) */
@@ -539,6 +576,166 @@ static void scene_frame(uint32_t t)
         s_blink = (t > 2150 && t < 2350) ? seg(t, 2150, 2250, 0, 1000) - seg(t, 2250, 2350, 0, 1000) : 0;
         break;
     }
+    case FACE_SCENE_ROLL: {
+        /* rolling without slipping: angle = distance / radius; one full turn over the
+         * whole trip (2 x ROLL_EDGE), so it ends upright */
+#define ROLL_EDGE 280
+        const float radius = 2 * ROLL_EDGE / (2 * 3.14159265f);
+        int32_t x;
+        float travelled;
+        if (t < 500) {                                  /* wind-up: leans back */
+            x = seg(t, 0, 500, 0, -24);
+            travelled = (float)x;
+        } else if (t < 1900) {                          /* off to the right */
+            x = seg(t, 500, 1900, -24, ROLL_EDGE);
+            travelled = (float)x;
+        } else {                                        /* back in from the left, small overshoot */
+            x = t < 3300 ? seg(t, 1900, 3300, -ROLL_EDGE, 16) : seg(t, 3300, 3700, 16, 0);
+            travelled = (float)(x + 2 * ROLL_EDGE);
+        }
+        s_roll_x = x;
+        s_gaze_x = s_gaze_y = 0;
+        int32_t deg10 = (int32_t)(travelled / radius * 1800.0f / 3.14159265f);
+        if (t >= 3700) {                                /* wobbles to a stop */
+            const float k = (4600 - (float)t) / 900.0f;
+            deg10 = 3600 + (int32_t)(140.0f * (k > 0 ? k : 0) * sinf((t - 3700) / 1000.0f * 14.0f));
+        }
+        s_roll_deg10 = deg10 % 3600;
+        s_roll_pct = t < 3700 ? seg(t, 0, 400, 100, 66) : seg(t, 3700, 4300, 66, 100);
+        s_eye_h[0] = s_eye_h[1] = t < 3700 ? seg(t, 0, 400, h0, h0 * 75 / 100) : seg(t, 3700, 4300, h0 * 75 / 100, h0);
+        s_base_y = seg(t, 0, 400, y0, 0);
+        if (t >= 3700) {
+            s_base_y = seg(t, 3700, 4300, 0, y0);
+        }
+        lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);   /* the arc cannot turn */
+        for (int i = 0; i < 2; i++) {
+            lv_obj_add_flag(s_lid[i], LV_OBJ_FLAG_HIDDEN);
+        }
+        s_blink = (t > 4350 && t < 4550) ? seg(t, 4350, 4450, 0, 1000) - seg(t, 4450, 4550, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_READ: {
+        /* The book is held open towards the pet, so we see it from the back: both covers,
+         * the spine in the middle, the top edge of the pages, a little tilted. Every part
+         * is a thick lv_line (a tilted rectangle without any layer). */
+        const int32_t by = t < 600 ? seg(t, 0, 600, 150, 58) : seg(t, 6800, 7400, 58, 150);
+        const float tilt = -0.17f + 0.03f * sinf(t / 1000.0f * 1.6f);      /* ~ -10 deg, gently rocking */
+        const float ux = cosf(tilt), uy = sinf(tilt);                       /* along the book */
+        const float nx = uy, ny = -ux;                                      /* up, out of the top edge */
+        const float cx = DISPLAY_CX, cy = DISPLAY_CY + by;
+        book_bar(BOOK_COVER, cx - 90 * ux, cy - 90 * uy, cx + 90 * ux, cy + 90 * uy);
+        book_bar(BOOK_PAGES, cx + 33 * nx - 84 * ux, cy + 33 * ny - 84 * uy, cx + 33 * nx + 84 * ux, cy + 33 * ny + 84 * uy);
+        book_bar(BOOK_SPINE, cx - 31 * nx, cy - 31 * ny, cx + 33 * nx, cy + 33 * ny);
+        /* front cover (on our right, as the book faces the pet): title and a stripe */
+        const float tx = cx + 46 * ux, ty = cy + 46 * uy;
+        book_bar(BOOK_TITLE, tx + 9 * nx - 24 * ux, ty + 9 * ny - 24 * uy, tx + 9 * nx + 24 * ux, ty + 9 * ny + 24 * uy);
+        book_bar(BOOK_TITLE2, tx - 9 * nx - 15 * ux, ty - 9 * ny - 15 * uy, tx - 9 * nx + 15 * ux, ty - 9 * ny + 15 * uy);
+        /* page turn: from the pet's right (our left) to its left (our right), the page swings
+         * around the spine and shows above the top edge while it is up */
+        if (t >= 4200 && t < 4800) {
+            const float a = 3.14159265f * seg(t, 4200, 4800, 0, 1000) / 1000.0f;
+            const float hx = cx + 33 * nx, hy = cy + 33 * ny;
+            const float along = -80.0f * cosf(a), up = 46.0f * sinf(a);
+            book_bar(BOOK_TURN, hx, hy, hx + along * ux + up * nx, hy + along * uy + up * ny);
+        } else {
+            lv_obj_add_flag(s_book[BOOK_TURN], LV_OBJ_FLAG_HIDDEN);
+        }
+        lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+        s_base_y = t < 6800 ? seg(t, 0, 600, y0, -24) : seg(t, 6800, 7400, -24, y0);
+        int32_t h = t < 6800 ? seg(t, 0, 600, h0, h0 * 68 / 100) : seg(t, 6800, 7400, h0 * 68 / 100, h0);
+        /* the reading: lines of 650 ms, a quick return to the start of the next line;
+         * left page from 800 ms, right page from 2500 ms, new left page after the turn */
+        int32_t gx = 0, gy = 0;
+        /* seen from the front, the pet reads from our right to our left */
+        if (t >= 800 && t < 6600 && !(t >= 4100 && t < 4900)) {
+            const uint32_t start = t < 2500 ? 800 : t < 4100 ? 2500 : 4900;
+            const int32_t x0 = (t >= 2500 && t < 4100) ? -8 : 30;
+            const uint32_t lt = (t - start) % 750, line = (t - start) / 750;
+            gx = lt < 650 ? seg(lt, 0, 650, x0, x0 - 22) : seg(lt, 650, 750, x0 - 22, x0);
+            gy = 8 + (int32_t)(line % 3) * 4;
+        } else if (t >= 4100 && t < 4900) {
+            gx = seg(t, 4150, 4800, -22, 22);           /* follows the page */
+            gy = 6;
+        }
+        if (t >= 5600 && t < 6300) {                    /* "ooh!": a gripping bit */
+            h = t < 5800 ? seg(t, 5600, 5750, h, h0 * 105 / 100) : seg(t, 6000, 6300, h0 * 105 / 100, h);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_gaze_x = gx;
+        s_gaze_y = gy;
+        s_blink = (t > 3200 && t < 3400) ? seg(t, 3200, 3300, 0, 1000) - seg(t, 3300, 3400, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_FART: {
+        /* strain: eyes squeezed, wider, a little shaking */
+        int32_t h, w, y;
+        if (t < 1200) {
+            h = seg(t, 0, 300, h0, 12);
+            w = seg(t, 0, 300, w0, w0 * 12 / 10);
+            y = seg(t, 0, 300, y0, y0 + 8);
+            s_gaze_x = (t / 45) % 2 ? 3 : -3;
+            s_gaze_y = 0;
+        } else {                                        /* release: eyes pop open, then relieved */
+            h = t < 1400 ? seg(t, 1200, 1400, 12, h0 * 105 / 100) : t < 2600 ? h0 * 105 / 100
+              : t < 3800 ? seg(t, 2600, 2900, h0 * 105 / 100, h0 * 55 / 100) : seg(t, 3800, 4200, h0 * 55 / 100, h0);
+            w = seg(t, 1200, 1400, w0 * 12 / 10, w0);
+            y = seg(t, 1200, 1400, y0 + 8, y0 - 6);
+            if (t >= 3800) {
+                y = seg(t, 3800, 4200, y0 - 6, y0);
+            }
+            /* looks down at the cloud, then away, all innocent */
+            s_gaze_x = t < 1900 ? seg(t, 1400, 1700, 0, -26) : t < 3600 ? seg(t, 1900, 2200, -26, 30)
+                     : seg(t, 3600, 3900, 30, 0);
+            s_gaze_y = t < 1900 ? seg(t, 1400, 1700, 0, 12) : t < 3600 ? seg(t, 1900, 2200, 12, -12)
+                     : seg(t, 3600, 3900, -12, 0);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_eye_w = w;
+        s_base_y = y;
+        o_mouth(t >= 1250 && t < 1900 ? 14 : 0, st->color);
+        /* the cloud puffs out from the bottom left corner and drifts up: white circles a bit
+         * larger (the rim of the whole cloud), black ones to clear the inside, then the same
+         * circles filled with a big rainbow, as if seen through a cloud-shaped window */
+        static const int8_t px[6] = {0, 30, -26, 14, -10, 42};
+        static const int8_t py[6] = {0, -10, -6, -28, 16, 12};
+        static const uint8_t pr[6] = {56, 48, 46, 42, 40, 34};
+        const bool cloud = t >= 1200 && t < 3900;
+        const int32_t fade = cloud ? (t < 2800 ? 235 : seg(t, 2800, 3900, 235, 0)) : 0;
+        const int32_t drift = cloud ? seg(t, 1200, 3900, 0, -40) : 0;
+        const int32_t ox = -112 + drift / 3, oy = 52 + drift;
+        for (int i = 0; i < 6; i++) {
+            const int32_t d = cloud ? seg(t, 1200 + i * 70, 1700 + i * 70, 4, pr[i]) : 0;
+            for (int l = 0; l < 3; l++) {
+                lv_obj_t *o = s_puff[l * 6 + i];
+                if (d < 5 || fade < 8) {
+                    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+                    continue;
+                }
+                const int32_t size = l == 0 ? d + 6 : d;
+                if (l == 2 && lv_obj_get_width(o) != size) {
+                    /* gradient coordinates are relative to the circle's top-left corner */
+                    const int32_t gx = 8 - px[i] + size / 2, gy = RAINBOW_DY - py[i] + size / 2;
+                    lv_grad_radial_init(&s_puff_grad[i], gx, gy, gx, gy - RAINBOW_OUT, LV_GRAD_EXTEND_PAD);
+                    lv_obj_set_style_bg_grad(o, &s_puff_grad[i], 0);
+                }
+                lv_obj_set_size(o, size, size);
+                lv_obj_set_style_bg_opa(o, l == 1 ? LV_OPA_COVER : (lv_opa_t)fade, 0);
+                lv_obj_align(o, LV_ALIGN_CENTER, ox + px[i], oy + py[i]);
+                lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        /* "prrr", half transparent, trembling, then rising and fading */
+        if (t >= 1250 && t < 3500) {
+            const int32_t shake = t < 1800 ? ((t / 40) % 2 ? 2 : -2) : 0;
+            lv_obj_set_style_text_opa(s_prrr, (lv_opa_t)(t < 2700 ? 140 : seg(t, 2700, 3500, 140, 0)), 0);
+            lv_obj_align(s_prrr, LV_ALIGN_CENTER, -44 + shake, 30 - (int32_t)(t - 1250) / 50);
+            lv_obj_remove_flag(s_prrr, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_prrr, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_blink = (t > 4000 && t < 4200) ? seg(t, 4000, 4100, 0, 1000) - seg(t, 4100, 4200, 0, 1000) : 0;
+        break;
+    }
     default:
         break;
     }
@@ -555,6 +752,19 @@ static void scene_stop(void)
         lv_timer_pause(s_scene_timer);
     }
     lv_obj_add_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < BOOK_PARTS; i++) {
+        lv_obj_add_flag(s_book[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < 18; i++) {
+        lv_obj_add_flag(s_puff[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_add_flag(s_prrr, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_remove_flag(s_lid[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    s_roll_x = 0;
+    s_roll_deg10 = 0;
+    s_roll_pct = 100;
     s_blink = 0;
 }
 
@@ -635,6 +845,46 @@ void face_create(lv_obj_t *parent)
         lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(FACE_PURPLE), 0);
         lv_obj_add_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
     }
+    /* book parts: width and colour of each thick line */
+    static const struct { uint8_t w; uint32_t color; bool round; } book[BOOK_PARTS] = {
+        [BOOK_COVER] = {62, 0x2F6FDE, false}, [BOOK_PAGES] = {6, 0xF2E8D5, false},
+        [BOOK_SPINE] = {9, 0x1D4AA0, false},  [BOOK_TITLE] = {10, 0xF5C542, true},
+        [BOOK_TITLE2] = {4, 0xF5C542, true},  [BOOK_TURN] = {6, 0xF2E8D5, true},
+    };
+    for (int i = 0; i < BOOK_PARTS; i++) {
+        s_book[i] = lv_line_create(s_face);
+        lv_obj_set_pos(s_book[i], 0, 0);
+        lv_obj_set_style_line_width(s_book[i], book[i].w, 0);
+        lv_obj_set_style_line_color(s_book[i], lv_color_hex(book[i].color), 0);
+        lv_obj_set_style_line_rounded(s_book[i], book[i].round, 0);
+        lv_obj_add_flag(s_book[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < 18; i++) {
+        s_puff[i] = lv_obj_create(s_face);
+        lv_obj_remove_style_all(s_puff[i]);
+        lv_obj_set_style_radius(s_puff[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(s_puff[i], i < 6 ? lv_color_white() : lv_color_black(), 0);
+        if (i >= 12) {
+            /* a big rainbow seen through the cloud: every circle has the same radial
+             * gradient with hard stops, centred at the same point below the cloud */
+            static const uint32_t band[6] = {0xAF52DE, 0x0A84FF, 0x34C759, 0xFFCC00, 0xFF9500, 0xFF3B30};
+            lv_color_t colors[12];
+            uint8_t fracs[12];
+            for (int k = 0; k < 6; k++) {
+                colors[2 * k] = colors[2 * k + 1] = lv_color_hex(band[k]);
+                fracs[2 * k] = (uint8_t)((RAINBOW_IN + k * RAINBOW_BAND) * 255 / RAINBOW_OUT);
+                fracs[2 * k + 1] = (uint8_t)((RAINBOW_IN + (k + 1) * RAINBOW_BAND) * 255 / RAINBOW_OUT);
+            }
+            lv_gradient_init_stops(&s_puff_grad[i - 12], colors, NULL, fracs, 12);
+        }
+        lv_obj_add_flag(s_puff[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    s_prrr = lv_label_create(s_face);
+    lv_label_set_text(s_prrr, "prrr");
+    lv_obj_set_style_text_font(s_prrr, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(s_prrr, lv_color_white(), 0);
+    lv_obj_add_flag(s_prrr, LV_OBJ_FLAG_HIDDEN);
+
     s_scene_timer = lv_timer_create(scene_cb, SCENE_TICK_MS, NULL);
     lv_timer_pause(s_scene_timer);
 

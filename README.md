@@ -1,6 +1,6 @@
 # F1d0 🟣
 
-A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purple-faced creature that lives on a 1.47" display. It has needs (energy, affection, fun), moods, a personality drawn at birth, memories, a diary and autonomous little scenes (yawning, stretching, chasing a fly). It notices when your phone is around (BLE or Wi-Fi) and reacts when you come back. You look after it with the BOOT button or with a small web app (Italian / English) served by the board itself.
+A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purple-faced creature that lives on a 1.47" display. It has needs (energy, affection, fun), moods, a personality drawn at birth, memories, a diary and autonomous little scenes (yawning, chasing a fly, reading a book, rolling around). It notices when your phone is around (BLE or Wi-Fi) and reacts when you come back. You look after it with the BOOT button or with a small web app (Italian / English) served by the board itself.
 
 <p align="center">
   <img src="docs/img/device-love.png" width="560" alt="F1d0 with heart eyes after being petted">
@@ -21,7 +21,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purp
 ## Features
 
 - 🎭 **Face and moods**: animated eyes with blinks, glances and eyelids; 9 moods (`idle`, `happy`, `surprised`, `sleepy`, `angry`, `sad`, `wink`, `suspicious`, `love`).
-- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly; "Z" floating up while it sleeps.
+- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly, nod off on its feet, get dizzy after playing, sneeze when it starts raining, roll across the screen, read a book, and the occasional rainbow toot; "Z" floating up while it sleeps.
 - 🔋 **Needs and naps**: energy, affection and fun drift over time and are saved to flash (time spent powered off is accounted for after the next clock sync). When tired it takes naps.
 - 🎲 **Personality**: vivacity, affection, sleepiness and curiosity are drawn at birth and bias everything it does.
 - 🌱 **Age stages**: baby, young, adult.
@@ -188,7 +188,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 - [ ] Audio (I2S amplifier + microphone): sounds and voices for the pet
 - [ ] Enable and validate the mmWave radar with the real sensor
 - [ ] Battery power with a level indicator ([design notes](docs/battery.md))
-- [ ] New scenes: dozing off on its feet when tired, dizziness after playing, a sneeze when the weather turns rainy, confetti for milestones
+- [ ] More scenes: confetti for milestones, hiccups, a shiver during storms
 
 ## Notes and limitations
 
