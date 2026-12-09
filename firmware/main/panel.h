@@ -12,6 +12,7 @@ typedef enum {
     PANEL_STATS,            /* name, age, character, needs, counters */
     PANEL_QR_WIFI,          /* join the setup access point */
     PANEL_QR_WEB,           /* open the web page */
+    PANEL_OTA,              /* firmware update: progress, then "press the button" */
 } panel_t;
 
 void panel_create(lv_obj_t *parent);    /* created hidden, above everything else */
@@ -19,5 +20,5 @@ void panel_create(lv_obj_t *parent);    /* created hidden, above everything else
 /** Show a panel (PANEL_NONE hides). Contents are refreshed on show. */
 void panel_show(panel_t panel);
 
-/** Refresh the stats card (call about once a second while it is shown). */
+/** Refresh the stats card or the update screen (call about once a second while shown). */
 void panel_refresh(void);

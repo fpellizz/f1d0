@@ -5,6 +5,7 @@
 
 #include "mind.h"
 #include "net.h"
+#include "ota.h"
 #include "settings.h"
 
 #define QR_SIZE     150
@@ -26,6 +27,9 @@ static lv_obj_t *s_bar[3], *s_val[3];
 static lv_obj_t *s_qrpage;
 static lv_obj_t *s_qr;
 static lv_obj_t *s_qr_title, *s_qr_body, *s_qr_step;
+
+/* firmware update */
+static lv_obj_t *s_otapage, *s_ota_title, *s_ota_body, *s_ota_bar;
 
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color)
 {
@@ -105,10 +109,67 @@ void panel_create(lv_obj_t *parent)
     lv_obj_set_pos(s_qr_body, TEXT_X, 74);
     lv_obj_set_width(s_qr_body, TEXT_W);
     lv_label_set_long_mode(s_qr_body, LV_LABEL_LONG_WRAP);
+
+    /* ---- firmware update ---- */
+    s_otapage = page(s_root);
+    s_ota_title = label(s_otapage, &lv_font_montserrat_28, 0xB15CFF);
+    lv_obj_set_pos(s_ota_title, 12, 10);
+    lv_obj_set_width(s_ota_title, 296);
+    lv_label_set_long_mode(s_ota_title, LV_LABEL_LONG_DOT);
+    s_ota_body = label(s_otapage, &lv_font_montserrat_20, 0xE0E0E0);
+    lv_obj_set_pos(s_ota_body, 12, 56);
+    lv_obj_set_width(s_ota_body, 296);
+    lv_label_set_long_mode(s_ota_body, LV_LABEL_LONG_WRAP);
+    s_ota_bar = lv_bar_create(s_otapage);
+    lv_obj_set_size(s_ota_bar, 296, 14);
+    lv_obj_set_pos(s_ota_bar, 12, 140);
+    lv_bar_set_range(s_ota_bar, 0, 100);
+    lv_obj_set_style_bg_color(s_ota_bar, lv_color_hex(0x2A2D35), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s_ota_bar, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s_ota_bar, lv_color_hex(0xB15CFF), LV_PART_INDICATOR);
+    lv_obj_set_style_radius(s_ota_bar, 7, LV_PART_MAIN);
+    lv_obj_set_style_radius(s_ota_bar, 7, LV_PART_INDICATOR);
+}
+
+/* texts are ASCII only: the fonts have no accents */
+static void refresh_ota(void)
+{
+    ota_status_t st;
+    ota_get(&st);
+    char text[96];
+    const bool bar = st.state == OTA_RECEIVING || st.state == OTA_DOWNLOADING;
+    if (st.state == OTA_CONFIRM) {
+        snprintf(text, sizeof(text), "Installo %s?", st.version);
+        lv_label_set_text(s_ota_title, text);
+        snprintf(text, sizeof(text), "Tieni premuto il tasto 1 s per aggiornare, premilo e basta per annullare. (%lu s)",
+                 (unsigned long)((st.confirm_left_ms + 999) / 1000));
+    } else if (st.state == OTA_INSTALLING) {
+        lv_label_set_text(s_ota_title, "Aggiornamento");
+        snprintf(text, sizeof(text), "Installo %s e mi riavvio...", st.version);
+    } else {
+        lv_label_set_text(s_ota_title, "Aggiornamento");
+        const char *what = st.state == OTA_DOWNLOADING ? "Scarico da GitHub" : "Ricevo il firmware";
+        if (st.progress >= 0) {
+            snprintf(text, sizeof(text), "%s... %d%%\nNon spegnermi.", what, st.progress);
+        } else {
+            snprintf(text, sizeof(text), "%s...\nNon spegnermi.", what);
+        }
+    }
+    lv_label_set_text(s_ota_body, text);
+    if (bar) {
+        lv_obj_remove_flag(s_ota_bar, LV_OBJ_FLAG_HIDDEN);
+        lv_bar_set_value(s_ota_bar, st.progress > 0 ? st.progress : 0, LV_ANIM_OFF);
+    } else {
+        lv_obj_add_flag(s_ota_bar, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void panel_refresh(void)
 {
+    if (s_shown == PANEL_OTA) {
+        refresh_ota();
+        return;
+    }
     if (s_shown != PANEL_STATS) {
         return;
     }
@@ -203,12 +264,16 @@ void panel_show(panel_t panel)
         lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
         return;
     }
+    lv_obj_add_flag(s_stats, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_qrpage, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_otapage, LV_OBJ_FLAG_HIDDEN);
     if (panel == PANEL_STATS) {
-        lv_obj_add_flag(s_qrpage, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(s_stats, LV_OBJ_FLAG_HIDDEN);
         panel_refresh();
+    } else if (panel == PANEL_OTA) {
+        lv_obj_remove_flag(s_otapage, LV_OBJ_FLAG_HIDDEN);
+        refresh_ota();
     } else {
-        lv_obj_add_flag(s_stats, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(s_qrpage, LV_OBJ_FLAG_HIDDEN);
         show_qr(panel);
     }

@@ -13,6 +13,7 @@
 #include "esp_chip_info.h"
 #include "esp_flash.h"
 #include "esp_mac.h"
+#include "esp_ota_ops.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -27,6 +28,7 @@
 #include "button.h"
 #include "settings.h"
 #include "weather.h"
+#include "ota.h"
 #include "wifi_vault.h"
 
 static const char *TAG = "web";
@@ -156,6 +158,105 @@ static const char ICON[] =
     "<rect x='56' y='30' width='20' height='28' rx='10' fill='#B15CFF'/>"
     "<path d='M36 70 q12 9 24 0' stroke='#B15CFF' stroke-width='5' fill='none' stroke-linecap='round'/>"
     "</svg>";
+
+/* ---- firmware update ---- */
+
+static const char *const OTA_STATES[] = {"idle", "receiving", "downloading", "confirm", "installing", "error"};
+
+static esp_err_t ota_get_h(httpd_req_t *req)
+{
+    ota_status_t st;
+    ota_get(&st);
+    char ver[48], msg[80];
+    json_str(ver, sizeof(ver), st.version);
+    json_str(msg, sizeof(msg), st.msg);
+    char out[384];
+    snprintf(out, sizeof(out),
+             "{\"state\":\"%s\",\"progress\":%d,\"version\":%s,\"msg\":%s,\"confirm_s\":%lu,\"current\":\"%s\",\"running\":\"%s\"}",
+             OTA_STATES[st.state], st.progress, ver, msg, (unsigned long)((st.confirm_left_ms + 999) / 1000),
+             esp_app_get_description()->version, esp_ota_get_running_partition()->label);
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, out);
+}
+
+/* Raw upload of the image (application/octet-stream), streamed into the OTA slot */
+static esp_err_t ota_upload(httpd_req_t *req)
+{
+    if (req->content_len == 0 || req->content_len > 8 * 1024 * 1024) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "file non valido");
+    }
+    const esp_err_t berr = ota_begin(OTA_RECEIVING, req->content_len);
+    if (berr != ESP_OK) {
+        /* the body is not read: close the connection instead of draining megabytes */
+        httpd_resp_set_hdr(req, "Connection", "close");
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                   berr == ESP_ERR_TIMEOUT ? "aggiornamento annullato da poco, riprova tra un minuto"
+                                                           : "aggiornamento già in corso");
+    }
+    char *buf = malloc(2048);
+    if (!buf) {
+        ota_abort("memoria insufficiente");
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "memoria insufficiente");
+    }
+    size_t left = req->content_len;
+    int timeouts = 0;
+    esp_err_t err = ESP_OK;
+    while (left > 0 && err == ESP_OK) {
+        const int r = httpd_req_recv(req, buf, left < 2048 ? left : 2048);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 4) {
+            continue;
+        }
+        if (r <= 0) {
+            ota_abort("caricamento interrotto");
+            err = ESP_FAIL;
+            break;
+        }
+        timeouts = 0;
+        left -= r;
+        err = ota_write(buf, r);
+    }
+    free(buf);
+    if (err == ESP_OK) {
+        err = ota_end();
+    }
+    if (err != ESP_OK) {
+        ota_status_t st;
+        ota_get(&st);
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, st.msg[0] ? st.msg : "aggiornamento non riuscito");
+    }
+    return ota_get_h(req);
+}
+
+static esp_err_t ota_post(httpd_req_t *req)
+{
+    char hdr[48] = "";
+    httpd_req_get_hdr_value_str(req, "Content-Type", hdr, sizeof(hdr));
+    if (strncmp(hdr, "application/octet-stream", 24) == 0) {
+        char x[4];
+        if (httpd_req_get_hdr_value_str(req, "X-F1d0", x, sizeof(x)) != ESP_OK || strcmp(x, "1") != 0) {
+            return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "missing X-F1d0 header");
+        }
+        return ota_upload(req);
+    }
+    if (read_post(req) != ESP_OK) {
+        return ESP_OK;
+    }
+    char tag[20];
+    if (!field("tag", tag, sizeof(tag))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "tag mancante");
+    }
+    const esp_err_t err = ota_github(tag);
+    if (err == ESP_ERR_INVALID_ARG) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "versione non valida");
+    }
+    if (err != ESP_OK) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                                   err == ESP_ERR_TIMEOUT ? "aggiornamento annullato da poco, riprova tra un minuto"
+                                                          : "aggiornamento già in corso");
+    }
+    return ota_get_h(req);
+}
 
 static esp_err_t manifest_get(httpd_req_t *req)
 {
@@ -629,6 +730,8 @@ esp_err_t web_start(void)
         {.uri = "/api/version", .method = HTTP_GET, .handler = version_get},
         {.uri = "/api/networks", .method = HTTP_GET, .handler = networks_get},
         {.uri = "/api/networks", .method = HTTP_POST, .handler = networks_post},
+        {.uri = "/api/ota", .method = HTTP_GET, .handler = ota_get_h},
+        {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_post},
         {.uri = "/manifest.json", .method = HTTP_GET, .handler = manifest_get},
         {.uri = "/icon.svg", .method = HTTP_GET, .handler = icon_get},
     };
