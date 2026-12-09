@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="1050" viewBox="0 0 1300 1050" font-family="Liberation Sans, Noto Sans, sans-serif">
+  <rect width="1300" height="1050" fill="#f6f5f1"/>
+
+  <!-- Title -->
+  <text x="40" y="52" font-size="30" font-weight="bold" fill="#1d1d1f">F1d0 — Li-ion / LiPo battery wiring (option 1)</text>
+
+  <!-- Legend -->
+  <g transform="translate(1000,90)">
+    <rect width="270" height="240" rx="12" fill="#ffffff" stroke="#d0cec6"/>
+    <text x="20" y="34" font-size="19" font-weight="bold" fill="#1d1d1f">Wiring</text>
+    <g font-size="16" fill="#1d1d1f">
+      <line x1="20" y1="66" x2="60" y2="66" stroke="#d93a2b" stroke-width="7" stroke-linecap="round"/>
+      <text x="74" y="72">Battery + / 5 V positive</text>
+      <line x1="20" y1="102" x2="60" y2="102" stroke="#222222" stroke-width="7" stroke-linecap="round"/>
+      <text x="74" y="108">GND (battery −)</text>
+      <line x1="20" y1="138" x2="60" y2="138" stroke="#e07b00" stroke-width="7" stroke-linecap="round"/>
+      <text x="74" y="144">ADC sense line (GPIO3)</text>
+      <text x="20" y="184" font-size="14" fill="#6b6a65">R1 = R2 = 100 kΩ · C = 100 nF</text>
+      <text x="20" y="206" font-size="14" fill="#6b6a65">Diode: SS34 Schottky</text>
+      <text x="20" y="228" font-size="14" fill="#6b6a65">4.2 V cell → 2.1 V on GPIO3</text>
+    </g>
+  </g>
+
+  <!-- Battery -->
+  <g>
+    <text x="140" y="126" font-size="17" font-weight="bold" fill="#1d1d1f" text-anchor="middle">protected LiPo 1S 3.7 V</text>
+    <rect x="40" y="140" width="200" height="160" rx="14" fill="#3b4a5f" stroke="#222c3a" stroke-width="3"/>
+    <text x="125" y="212" font-size="15" fill="#e8e8e8" text-anchor="middle">with protection</text>
+    <text x="125" y="234" font-size="15" fill="#e8e8e8" text-anchor="middle">circuit (PCM)</text>
+    <text x="212" y="198" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">−</text>
+    <text x="212" y="268" font-size="24" font-weight="bold" fill="#ffffff" text-anchor="middle">+</text>
+    <circle cx="240" cy="190" r="10" fill="#d8d8d8" stroke="#888" stroke-width="2"/>
+    <circle cx="240" cy="260" r="10" fill="#d8d8d8" stroke="#888" stroke-width="2"/>
+  </g>
+
+  <!-- Charger + boost module -->
+  <g>
+    <rect x="500" y="112" width="100" height="28" rx="4" fill="#b9b9b9" stroke="#777" stroke-width="2"/>
+    <text x="550" y="132" font-size="14" fill="#333" text-anchor="middle">USB</text>
+    <text x="550" y="102" font-size="17" font-weight="bold" fill="#1d1d1f" text-anchor="middle">charge here</text>
+    <rect x="400" y="140" width="300" height="160" rx="14" fill="#1f7a55" stroke="#145638" stroke-width="3"/>
+    <text x="550" y="208" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">charger +</text>
+    <text x="550" y="228" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">5 V boost module</text>
+    <text x="550" y="248" font-size="14" fill="#dff3e8" text-anchor="middle">(IP5306 type)</text>
+    <g font-size="16" font-weight="bold" fill="#ffffff">
+      <text x="414" y="196">BAT−</text>
+      <text x="414" y="266">BAT+</text>
+      <text x="686" y="196" text-anchor="end">OUT 5V</text>
+      <text x="686" y="266" text-anchor="end">GND</text>
+    </g>
+    <g fill="#d8d8d8" stroke="#888" stroke-width="2">
+      <circle cx="400" cy="190" r="10"/><circle cx="400" cy="260" r="10"/>
+      <circle cx="700" cy="190" r="10"/><circle cx="700" cy="260" r="10"/>
+    </g>
+  </g>
+
+  <!-- ESP32 board -->
+  <g>
+    <rect x="150" y="620" width="900" height="300" rx="22" fill="#1b1b1b" stroke="#000" stroke-width="3"/>
+    <rect x="1010" y="735" width="90" height="70" rx="12" fill="#b9b9b9" stroke="#777" stroke-width="2"/>
+    <text x="1055" y="777" font-size="14" fill="#333" text-anchor="middle">USB-C</text>
+    <text x="1060" y="832" font-size="15" font-weight="bold" fill="#1d1d1f">flash / monitor</text>
+    <rect x="860" y="725" width="110" height="90" rx="6" fill="#8d8d8d"/>
+    <text x="915" y="775" font-size="13" fill="#eee" text-anchor="middle">microSD</text>
+    <rect x="300" y="725" width="90" height="90" rx="6" fill="#2b2b2b" stroke="#555"/>
+    <text x="345" y="775" font-size="13" fill="#aaa" text-anchor="middle">ESP32-C6</text>
+    <text x="600" y="780" font-size="20" font-weight="bold" fill="#e8e8e8" text-anchor="middle">Waveshare ESP32-C6-LCD-1.47</text>
+    <text x="600" y="806" font-size="14" fill="#9a9a9a" text-anchor="middle">component side view (display underneath)</text>
+
+    <!-- top header -->
+    <g font-size="16" font-weight="bold" text-anchor="middle">
+      <circle cx="230" cy="660" r="11" fill="#c8a24a"/><text x="230" y="696" fill="#9a9a9a">5</text>
+      <circle cx="320" cy="660" r="11" fill="#c8a24a"/><text x="320" y="696" fill="#9a9a9a">4</text>
+      <circle cx="410" cy="660" r="11" fill="#c8a24a"/><text x="410" y="696" fill="#ffffff">3</text>
+      <circle cx="500" cy="660" r="11" fill="#c8a24a"/><text x="500" y="696" fill="#9a9a9a">2</text>
+      <circle cx="590" cy="660" r="11" fill="#c8a24a"/><text x="590" y="696" fill="#9a9a9a">1</text>
+      <circle cx="680" cy="660" r="11" fill="#c8a24a"/><text x="680" y="696" fill="#9a9a9a">0</text>
+      <circle cx="770" cy="660" r="11" fill="#c8a24a"/><text x="770" y="696" fill="#9a9a9a">3V3</text>
+      <circle cx="860" cy="660" r="11" fill="#c8a24a"/><text x="860" y="696" fill="#ffffff">GND</text>
+      <circle cx="950" cy="660" r="11" fill="#c8a24a"/><text x="950" y="696" fill="#ffffff">5V</text>
+    </g>
+    <g stroke="#d93a2b" stroke-width="4" stroke-linecap="round">
+      <line x1="758" y1="648" x2="782" y2="672"/><line x1="782" y1="648" x2="758" y2="672"/>
+    </g>
+
+    <!-- bottom header -->
+    <g font-size="16" font-weight="bold" text-anchor="middle" fill="#9a9a9a">
+      <circle cx="230" cy="890" r="11" fill="#c8a24a"/><text x="230" y="854">9</text>
+      <circle cx="320" cy="890" r="11" fill="#c8a24a"/><text x="320" y="854">18</text>
+      <circle cx="410" cy="890" r="11" fill="#c8a24a"/><text x="410" y="854">19</text>
+      <circle cx="500" cy="890" r="11" fill="#c8a24a"/><text x="500" y="854">20</text>
+      <circle cx="590" cy="890" r="11" fill="#c8a24a"/><text x="590" y="854">23</text>
+      <circle cx="680" cy="890" r="11" fill="#c8a24a"/><text x="680" y="854">12</text>
+      <circle cx="770" cy="890" r="11" fill="#c8a24a"/><text x="770" y="854">13</text>
+      <circle cx="860" cy="890" r="11" fill="#c8a24a"/><text x="860" y="854">RXD</text>
+      <circle cx="950" cy="890" r="11" fill="#c8a24a"/><text x="950" y="854">TXD</text>
+    </g>
+  </g>
+
+  <!-- Wires -->
+  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- battery - -> module BAT- -->
+    <path d="M240 190 H 400" stroke="#222222"/>
+    <!-- battery + -> module BAT+ -->
+    <path d="M240 260 H 400" stroke="#d93a2b"/>
+    <!-- module OUT 5V -> diode -> board 5V -->
+    <path d="M700 190 H 790" stroke="#d93a2b"/>
+    <path d="M830 190 H 950 V 660" stroke="#d93a2b"/>
+    <!-- module GND -> board GND -->
+    <path d="M700 260 H 860 V 660" stroke="#222222"/>
+    <!-- divider: battery + tap -> R1 -> node -->
+    <path d="M300 260 V 340 H 520 V 360" stroke="#d93a2b"/>
+    <path d="M520 420 V 440" stroke="#d93a2b"/>
+    <!-- node -> R2 -> GND rail -->
+    <path d="M520 440 V 460" stroke="#e07b00"/>
+    <path d="M520 520 V 570 H 860" stroke="#222222"/>
+    <!-- node -> capacitor -> GND rail -->
+    <path d="M520 440 H 640 V 497" stroke="#e07b00"/>
+    <path d="M640 513 V 570" stroke="#222222"/>
+    <!-- node -> GPIO3 -->
+    <path d="M520 440 H 410 V 660" stroke="#e07b00"/>
+  </g>
+
+  <!-- Component symbols -->
+  <g fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <polyline points="520,360 530,368 510,380 530,392 510,404 530,416 520,420" stroke="#1d1d1f"/>
+    <polyline points="520,460 530,468 510,480 530,492 510,504 530,516 520,520" stroke="#1d1d1f"/>
+    <line x1="620" y1="497" x2="660" y2="497" stroke="#1d1d1f"/>
+    <line x1="620" y1="513" x2="660" y2="513" stroke="#1d1d1f"/>
+  </g>
+  <!-- diode: anode left, cathode bar right -->
+  <polygon points="790,170 790,210 830,190" fill="#1d1d1f" stroke="#1d1d1f" stroke-width="3" stroke-linejoin="round"/>
+  <polyline points="824,170 830,170 830,210 836,210" fill="none" stroke="#1d1d1f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Junction dots -->
+  <g fill="#1d1d1f">
+    <circle cx="300" cy="260" r="7"/>
+    <circle cx="520" cy="440" r="7"/>
+    <circle cx="860" cy="570" r="7"/>
+  </g>
+
+  <!-- Labels -->
+  <g font-size="15" fill="#1d1d1f">
+    <text x="810" y="152" font-size="16" font-weight="bold" text-anchor="middle">SS34 Schottky</text>
+    <text x="785" y="232" font-size="13" fill="#6b6a65" text-anchor="middle">anode</text>
+    <text x="840" y="232" font-size="13" fill="#6b6a65" text-anchor="middle">cathode</text>
+    <text x="312" y="322" font-size="13" fill="#6b6a65">BAT+ tap (before the module)</text>
+    <text x="498" y="396" text-anchor="end">R1 100 kΩ</text>
+    <text x="498" y="496" text-anchor="end">R2 100 kΩ</text>
+    <text x="672" y="510">C 100 nF</text>
+    <text x="398" y="590" text-anchor="end" font-weight="bold" fill="#e07b00">GPIO3 (ADC1_CH3)</text>
+    <text x="398" y="610" text-anchor="end" font-size="13" fill="#6b6a65">divider mid-point</text>
+    <text x="790" y="604" text-anchor="end" font-weight="bold" fill="#d93a2b">3V3: never connect the battery here</text>
+  </g>
+
+  <!-- Notes -->
+  <g font-size="16" fill="#1d1d1f">
+    <text x="40" y="964"><tspan fill="#d93a2b" font-weight="bold">⚠ </tspan>Board USB-C VBUS is tied directly to the <tspan font-weight="bold">5V</tspan> pin: the diode stops back-feeding when USB is plugged in.</text>
+    <text x="40" y="992"><tspan fill="#d93a2b" font-weight="bold">⚠ </tspan>Never connect the cell directly to 5V or 3V3. Use <tspan font-weight="bold">protected cells only</tspan>; check the JST polarity with a multimeter.</text>
+    <text x="40" y="1020" fill="#7c5cd6">Design notes, not tested yet.</text>
+  </g>
+</svg>

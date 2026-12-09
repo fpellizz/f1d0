@@ -46,6 +46,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purp
 | Board | [Waveshare ESP32-C6-LCD-1.47](https://www.waveshare.com/wiki/ESP32-C6-LCD-1.47): ESP32-C6FH8 rev v0.2 (Wi-Fi 6, BLE 5, RISC-V 160 MHz), **8 MB embedded flash, no PSRAM**, ST7789 172×320 display, WS2812 RGB LED, BOOT button | Working |
 | Radar (optional) | HLK-LD2410C 24 GHz mmWave presence sensor | Driver present, **disabled by default** (`F1D0_HAS_RADAR 0` in `firmware/main/main.c`); not tested with the sensor attached |
 | Audio | I2S amplifier + speaker + microphone | Planned |
+| Battery (optional) | Single-cell Li-ion / LiPo with an external charger + 5 V boost module; the board has no battery circuit | Design notes only, **not tested**: see [docs/battery.md](docs/battery.md) |
 
 > The Waveshare documentation states 4 MB flash and Octal PSRAM. That is not true for the unit tested here (8 MB flash, no PSRAM).
 
@@ -180,12 +181,14 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | `firmware/main/ble_presence.c`, `phone_wifi.c` | Phone presence (BLE, Wi-Fi ARP) |
 | `firmware/main/radar.c` | HLK-LD2410C driver (disabled by default) |
 | `firmware/partitions.csv` | Partition table |
-| `docs/` | Wiring diagram and images |
+| `docs/` | Wiring diagram, battery notes and images |
 
 ## Roadmap
 
 - [ ] Audio (I2S amplifier + microphone): sounds and voices for the pet
 - [ ] Enable and validate the mmWave radar with the real sensor
+- [ ] Battery power with a level indicator ([design notes](docs/battery.md))
+- [ ] New scenes: dozing off on its feet when tired, dizziness after playing, a sneeze when the weather turns rainy, confetti for milestones
 
 ## Notes and limitations
 
