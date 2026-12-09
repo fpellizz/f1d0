@@ -94,6 +94,16 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `ota_0`, `ota_1` | 3 MB each (OTA slots reserved, **OTA update not implemented yet**) |
 | `storage` | 1.9 MB |
 
+### Or flash a prebuilt image
+
+Each [release](https://github.com/fpellizz/f1d0/releases) has a full flash image (bootloader + partition table + app) for 8 MB boards; no ESP-IDF needed, only [esptool](https://github.com/espressif/esptool):
+
+```bash
+esptool --chip esp32c6 -p /dev/ttyACM0 write-flash 0x0 f1d0-vX.Y.Z-esp32c6-8MB.bin
+```
+
+> The full image also covers the NVS area: flashing it **erases settings, the pet's memories and saved Wi-Fi networks**. To update a board and keep them, build from source and run `idf.py flash`, which writes each piece at its own offset and leaves NVS alone.
+
 ### Back up the factory firmware (optional)
 
 ```bash
