@@ -2,12 +2,12 @@
   <rect width="1200" height="860" fill="#f6f5f1"/>
 
   <!-- Title -->
-  <text x="40" y="52" font-size="30" font-weight="bold" fill="#1d1d1f">F1d0 — collegamento radar HLK-LD2410C ↔ ESP32-C6-LCD-1.47</text>
+  <text x="40" y="52" font-size="30" font-weight="bold" fill="#1d1d1f">F1d0 — HLK-LD2410C radar ↔ ESP32-C6-LCD-1.47 wiring</text>
 
   <!-- Legend -->
   <g transform="translate(40,90)">
     <rect width="360" height="268" rx="12" fill="#ffffff" stroke="#d0cec6"/>
-    <text x="20" y="34" font-size="19" font-weight="bold" fill="#1d1d1f">Cablaggio (5 fili Dupont)</text>
+    <text x="20" y="34" font-size="19" font-weight="bold" fill="#1d1d1f">Wiring (5 Dupont wires)</text>
     <g font-size="17" fill="#1d1d1f">
       <line x1="20" y1="66" x2="60" y2="66" stroke="#e6b800" stroke-width="7" stroke-linecap="round"/>
       <text x="74" y="72">Radar TX  →  GPIO 2 (ESP RX)</text>
@@ -18,8 +18,8 @@
       <line x1="20" y1="174" x2="60" y2="174" stroke="#222222" stroke-width="7" stroke-linecap="round"/>
       <text x="74" y="180">Radar GND —  GND</text>
       <line x1="20" y1="210" x2="60" y2="210" stroke="#d93a2b" stroke-width="7" stroke-linecap="round"/>
-      <text x="74" y="216">Radar VCC —  <tspan font-weight="bold">5V</tspan> (non 3V3!)</text>
-      <text x="20" y="252" font-size="14" fill="#6b6a65">UART1 · 256000 baud · 8N1 · logica 3.3 V</text>
+      <text x="74" y="216">Radar VCC —  <tspan font-weight="bold">5V</tspan> (not 3V3!)</text>
+      <text x="20" y="252" font-size="14" fill="#6b6a65">UART1 · 256000 baud · 8N1 · 3.3 V logic</text>
     </g>
   </g>
 
@@ -30,7 +30,7 @@
     <rect x="740" y="110" width="140" height="80" fill="#c9a55a" opacity="0.85"/>
     <rect x="650" y="125" width="54" height="54" rx="4" fill="#111"/>
     <text x="677" y="157" font-size="10" fill="#bbb" text-anchor="middle">S1KM</text>
-    <text x="680" y="80" font-size="18" font-weight="bold" fill="#1d1d1f" text-anchor="middle">HLK-LD2410C V1.1 (lato antenne)</text>
+    <text x="680" y="80" font-size="18" font-weight="bold" fill="#1d1d1f" text-anchor="middle">HLK-LD2410C V1.1 (antenna side)</text>
     <!-- radar pins -->
     <g font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">
       <circle cx="500" cy="236" r="10" fill="#d8d8d8" stroke="#888" stroke-width="2"/><text x="500" y="214">TX</text>
@@ -67,7 +67,7 @@
     <rect x="300" y="545" width="90" height="90" rx="6" fill="#2b2b2b" stroke="#555"/>
     <text x="345" y="595" font-size="13" fill="#aaa" text-anchor="middle">ESP32-C6</text>
     <text x="600" y="600" font-size="20" font-weight="bold" fill="#e8e8e8" text-anchor="middle">Waveshare ESP32-C6-LCD-1.47</text>
-    <text x="600" y="626" font-size="14" fill="#9a9a9a" text-anchor="middle">vista lato componenti (display sotto)</text>
+    <text x="600" y="626" font-size="14" fill="#9a9a9a" text-anchor="middle">component side view (display underneath)</text>
 
     <!-- top header: 5 4 3 2 1 0 3V3 GND 5V -->
     <g font-size="16" font-weight="bold" text-anchor="middle">
@@ -103,8 +103,8 @@
 
   <!-- Notes -->
   <g font-size="16" fill="#1d1d1f">
-    <text x="40" y="784"><tspan fill="#d93a2b" font-weight="bold">⚠ </tspan>Collega tutto con l'USB <tspan font-weight="bold">scollegato</tspan>.  VCC del radar su <tspan font-weight="bold">5V</tspan>, mai su 3V3.</text>
-    <text x="40" y="812">TX e RX sono <tspan font-weight="bold">incrociati</tspan>: il TX del radar entra nell'RX dell'ESP (GPIO 2), e viceversa.</text>
-    <text x="40" y="840" fill="#7c5cd6">Riquadro viola tratteggiato: GPIO 18 · 19 · 20 · 23 riservati all'audio I2S (passo successivo).</text>
+    <text x="40" y="784"><tspan fill="#d93a2b" font-weight="bold">⚠ </tspan>Wire everything with USB <tspan font-weight="bold">unplugged</tspan>.  Radar VCC goes on <tspan font-weight="bold">5V</tspan>, never on 3V3.</text>
+    <text x="40" y="812">TX and RX are <tspan font-weight="bold">crossed</tspan>: the radar TX goes into the ESP RX (GPIO 2), and vice versa.</text>
+    <text x="40" y="840" fill="#7c5cd6">Dashed purple box: GPIO 18 · 19 · 20 · 23 reserved for I2S audio (next step).</text>
   </g>
 </svg>
