@@ -506,8 +506,10 @@ static void behaviour_loop(void)
                          : w.kind == WEATHER_CLEAR                           ? FACE_MOOD_HAPPY
                                                                              : FACE_MOOD_SURPRISED;
                 fidget_until = now + FIDGET_LEN_MS;
-                if (w.kind == WEATHER_RAIN || w.kind == WEATHER_SNOW || w.kind == WEATHER_FOG) {
+                if (w.kind == WEATHER_RAIN || w.kind == WEATHER_FOG) {
                     pending_scene = FACE_SCENE_SNEEZE;      /* damp air: a sneeze after the sad face */
+                } else if (w.kind == WEATHER_SNOW || w.kind == WEATHER_STORM) {
+                    pending_scene = FACE_SCENE_SHIVER;      /* snow or a storm: a shiver */
                 }
             }
             last_weather = w.kind;
@@ -518,8 +520,9 @@ static void behaviour_loop(void)
         }
         if (celebrate_pending && !asleep && !greeting && !petting && manual == FACE_MOOD_COUNT &&
             (int32_t)(rainbow_until - now) <= 0) {
-            celebrate_pending = false;              /* milestone: a rainbow */
+            celebrate_pending = false;              /* milestone: a rainbow, then confetti */
             rainbow_until = now + RAINBOW_MS;
+            pending_scene = FACE_SCENE_CONFETTI;
         }
 
         /* mood */
@@ -548,7 +551,10 @@ static void behaviour_loop(void)
         } else {
             greeting = false;
             if ((int32_t)(now - next_fidget) >= 0) {
-                const face_scene_t sc = mind_pick_scene();
+                face_scene_t sc = mind_pick_scene();
+                if (sc == FACE_SCENE_NONE && w.valid && w.temp_c < 5.0f && esp_random() % 4 == 0) {
+                    sc = FACE_SCENE_SHIVER;             /* cold outside */
+                }
                 if (sc != FACE_SCENE_NONE) {
                     pending_scene = sc;
                     fidget_until = 0;

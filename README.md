@@ -21,7 +21,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purp
 ## Features
 
 - 🎭 **Face and moods**: animated eyes with blinks, glances and eyelids; 9 moods (`idle`, `happy`, `surprised`, `sleepy`, `angry`, `sad`, `wink`, `suspicious`, `love`).
-- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly, nod off on its feet, get dizzy after playing, sneeze when it starts raining, roll across the screen, read a book, and the occasional rainbow toot; "Z" floating up while it sleeps.
+- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly, nod off on its feet, get dizzy after playing, sneeze when it starts raining, roll across the screen, read a book, hiccup, shiver in the cold, throw confetti for milestones, and the occasional rainbow toot; "Z" floating up while it sleeps.
 - 🔋 **Needs and naps**: energy, affection and fun drift over time and are saved to flash (time spent powered off is accounted for after the next clock sync). When tired it takes naps.
 - 🎲 **Personality**: vivacity, affection, sleepiness and curiosity are drawn at birth and bias everything it does.
 - 🌱 **Age stages**: baby, young, adult.
@@ -188,7 +188,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 - [ ] Audio (I2S amplifier + microphone): sounds and voices for the pet
 - [ ] Enable and validate the mmWave radar with the real sensor
 - [ ] Battery power with a level indicator ([design notes](docs/battery.md))
-- [ ] More scenes: confetti for milestones, hiccups, a shiver during storms
+- [ ] More scenes: a bubble, peeking at the button, a cuckoo when the phone arrives
 
 ## Notes and limitations
 

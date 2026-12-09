@@ -38,6 +38,9 @@ typedef enum {
     FACE_SCENE_ROLL,        /* rolls off to the right and comes back from the left */
     FACE_SCENE_READ,        /* a book slides in, the eyes read line by line, a page turns */
     FACE_SCENE_FART,        /* strains, then a rainbow cloud and a "prrr" */
+    FACE_SCENE_CONFETTI,    /* happy bouncing under falling confetti (milestones) */
+    FACE_SCENE_HICCUP,      /* three hiccups, each a jolt and a "hic!" */
+    FACE_SCENE_SHIVER,      /* cold: icy eyes trembling, chattering teeth, "brrr" */
     FACE_SCENE_COUNT,
 } face_scene_t;
 
