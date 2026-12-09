@@ -212,8 +212,9 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <button id="scanb" onclick="scan()" style="width:100%" data-i18n="b_scan"></button>
 <select id="nets" data-i18n-aria="al_nets" style="display:none;margin-top:8px" onchange="pickNet()"></select>
 <small data-i18n="n_24"></small>
-<label for="ssid" data-i18n="l_ssid"></label><input id="ssid" maxlength="32" autocomplete="off" oninput="updPass()">
-<label for="pass" data-i18n="l_pass"></label><input id="pass" type="password" maxlength="64" autocomplete="new-password">
+<label for="ssid" data-i18n="l_ssid"></label><input id="ssid" maxlength="32" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" oninput="updPass()">
+<label for="pass" data-i18n="l_pass"></label><input id="pass" type="password" maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+<label class="ck"><input type="checkbox" id="showpass" onchange="$('pass').type=this.checked?'text':'password'"> <span data-i18n="c_show"></span></label>
 <label class="ck"><input type="checkbox" id="nopass"> <span data-i18n="c_open"></span></label>
 <small data-i18n="n_reboot"></small>
 <div class="row"><button class="pri" data-i18n="b_saverb" onclick="wifi()"></button></div>
@@ -264,7 +265,7 @@ b_pet:'💜 Accarezza',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'�
 b_stats:'📋 Scheda',b_qr:'▦ QR code',b_time:'🕒 Mostra ora e meteo',n_scenes:'Le scene partono solo se è sveglio e senza umore forzato.',
 t_time:'Ora e meteo sul display',al_dur:'Durata umore',o_10s:'per 10 s',o_1m:'per 1 min',o_auto:'finché non torno ad auto',b_auto:'Auto',
 together:'Insieme da',h_mem:'Ricordi',h_char:'Carattere',h_diary:'Diario',
-setup:'<b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>.',
+setup:'<b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>. Su iPhone, se nella finestra «Accedi» non riesci a incollare la password, apri <b>http://192.168.4.1</b> in Safari.',
 h_pet:'Il cucciolo',l_name:'Nome (solo lettere senza accenti, max 23)',b_save:'Salva',h_animal:'Che animale è?',
 h_disp:'Display e LED',l_bright:'Luminosità:',c_info:'Mostra ogni minuto ora, data e meteo',n_info:'Con il tasto lungo la schermata si apre comunque.',
 c_led:'LED sotto il display (segue la faccia)',c_ledn:'Quando dorme il LED «respira»',
@@ -278,7 +279,7 @@ b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni?',
 n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.',b_thisphone:'Questo è il mio telefono',
 h_wifi:'Rete Wi-Fi',h_saved:'Reti salvate',loading:'Caricamento…',n_vault:'Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.',
 h_addnet:'Aggiungi o cambia rete',b_scan:'Cerca reti',al_nets:'Reti trovate',n_24:'Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.',
-l_ssid:'Rete (SSID)',l_pass:'Password',c_open:'rete aperta (senza password)',n_reboot:'Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.',b_saverb:'Salva e riavvia',
+l_ssid:'Rete (SSID)',l_pass:'Password',c_open:'rete aperta (senza password)',c_show:'mostra la password',n_reboot:'Salvando, la scheda si riavvia e si collega alla nuova rete; se non ci riesce entro 45 s riapre il Wi-Fi di setup.',b_saverb:'Salva e riavvia',
 h_ver:'Versione',h_net:'Rete',h_sys:'Sistema',h_wx:'Ora e meteo',h_a2hs:'Aggiungi alla schermata Home',
 n_a2hs:'<b>Android</b>: menu ⋮ del browser → «Aggiungi a schermata Home».<br><b>iPhone</b>: Condividi → «Aggiungi a Home».',
 // moods, animals, needs, traits
@@ -319,7 +320,7 @@ b_pet:'💜 Pet',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',
 b_stats:'📋 Card',b_qr:'▦ QR code',b_time:'🕒 Show time and weather',n_scenes:'Scenes only play when it is awake and no mood is forced.',
 t_time:'Time and weather on the display',al_dur:'Mood duration',o_10s:'for 10 s',o_1m:'for 1 min',o_auto:'until I go back to auto',b_auto:'Auto',
 together:'Together for',h_mem:'Memories',h_char:'Personality',h_diary:'Diary',
-setup:'<b>First setup.</b> Pick your home Wi-Fi in the «Wi-Fi network» card below, enter the password and press «Save and restart»: F1d0 will connect and the page will be at <b>http://f1d0.local</b>.',
+setup:'<b>First setup.</b> Pick your home Wi-Fi in the «Wi-Fi network» card below, enter the password and press «Save and restart»: F1d0 will connect and the page will be at <b>http://f1d0.local</b>. On iPhone, if you cannot paste the password in the «Log In» window, open <b>http://192.168.4.1</b> in Safari.',
 h_pet:'The pet',l_name:'Name (plain letters, no accents, max 23)',b_save:'Save',h_animal:'What animal is it?',
 h_disp:'Display and LED',l_bright:'Brightness:',c_info:'Show time, date and weather every minute',n_info:'A long button press opens the screen anyway.',
 c_led:'LED under the display (follows the face)',c_ledn:'LED «breathes» while asleep',
@@ -333,7 +334,7 @@ b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones?',q_wphone:'Forget t
 n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, and press the button.',b_thisphone:'This is my phone',
 h_wifi:'Wi-Fi network',h_saved:'Saved networks',loading:'Loading…',n_vault:'Saved network passwords stay on F1d0, encrypted; this page never shows them.',
 h_addnet:'Add or change network',b_scan:'Scan networks',al_nets:'Networks found',n_24:'2.4 GHz networks only: the board cannot see 5 GHz ones.',
-l_ssid:'Network (SSID)',l_pass:'Password',c_open:'open network (no password)',n_reboot:'On save the board restarts and joins the new network; if it cannot within 45 s it reopens the setup Wi-Fi.',b_saverb:'Save and restart',
+l_ssid:'Network (SSID)',l_pass:'Password',c_open:'open network (no password)',c_show:'show password',n_reboot:'On save the board restarts and joins the new network; if it cannot within 45 s it reopens the setup Wi-Fi.',b_saverb:'Save and restart',
 h_ver:'Version',h_net:'Network',h_sys:'System',h_wx:'Time and weather',h_a2hs:'Add to Home screen',
 n_a2hs:'<b>Android</b>: browser ⋮ menu → «Add to Home screen».<br><b>iPhone</b>: Share → «Add to Home Screen».',
 m_idle:'calm',m_happy:'happy',m_surprised:'surprised',m_sleepy:'sleepy',m_angry:'angry',m_sad:'sad',m_wink:'winking',m_suspicious:'suspicious',m_love:'in love',
@@ -650,7 +651,8 @@ function setLang(l){lang=l;try{localStorage.setItem('f1d0.lang',l)}catch(e){}app
 applyLang();
 show(location.hash.slice(1)||'home');
 refresh();
-setInterval(()=>{if(!document.hidden)refresh()},3000);
+const typing=()=>{const e=document.activeElement;return e&&(e.tagName=='INPUT'&&e.type!='checkbox'&&e.type!='range'||e.tagName=='TEXTAREA')};
+setInterval(()=>{if(!document.hidden&&!typing())refresh()},3000);
 setInterval(()=>{if(!document.hidden){if(tab=='info')version();if(tab=='memories')diary()}},10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();if(tab=='info')version();if(tab=='memories')diary()}});
 </script>
