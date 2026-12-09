@@ -665,7 +665,7 @@ static esp_err_t diary_get(httpd_req_t *req)
     return httpd_resp_sendstr_chunk(req, NULL);
 }
 
-/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart: scene */
+/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart|confetti|hiccup|shiver: scene */
 static esp_err_t act_post(httpd_req_t *req)
 {
     ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad act request");
@@ -701,6 +701,12 @@ static esp_err_t act_post(httpd_req_t *req)
         app_play_scene(FACE_SCENE_READ);
     } else if (strcmp(action, "fart") == 0) {
         app_play_scene(FACE_SCENE_FART);
+    } else if (strcmp(action, "confetti") == 0) {
+        app_play_scene(FACE_SCENE_CONFETTI);
+    } else if (strcmp(action, "hiccup") == 0) {
+        app_play_scene(FACE_SCENE_HICCUP);
+    } else if (strcmp(action, "shiver") == 0) {
+        app_play_scene(FACE_SCENE_SHIVER);
     } else {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
     }

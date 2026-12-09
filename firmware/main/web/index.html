@@ -102,6 +102,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <button onclick="act('doze')" data-i18n="b_doze"></button><button onclick="act('dizzy')" data-i18n="b_dizzy"></button>
 <button onclick="act('sneeze')" data-i18n="b_sneeze"></button><button onclick="act('roll')" data-i18n="b_roll"></button>
 <button onclick="act('read')" data-i18n="b_read"></button><button onclick="act('fart')" data-i18n="b_fart"></button>
+<button onclick="act('confetti')" data-i18n="b_confetti"></button><button onclick="act('hiccup')" data-i18n="b_hiccup"></button>
+<button onclick="act('shiver')" data-i18n="b_shiver"></button>
 </div>
 <small data-i18n="n_scenes"></small>
 <h3 data-i18n="h_ondisp"></h3>
@@ -275,7 +277,7 @@ const $=id=>document.getElementById(id);
 const T={it:{
 n_home:'Cucciolo',n_mem:'Ricordi',n_set:'Impostazioni',n_info2:'Info',
 h_how:'Come sta',h_cuddle:'Coccole',h_scenes:'Scene',h_ondisp:'Sul display',h_mood:'Umore',
-b_pet:'💜 Accarezza',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'🙆 Stiracchiata',b_look:'👀 Guarda in giro',b_fly:'🪰 Moscerino',b_doze:'😪 Ciondola dal sonno',b_dizzy:'😵‍💫 Vertigine',b_sneeze:'🤧 Starnuto',b_roll:'🔄 Rotola',b_read:'📖 Legge un libro',b_fart:'💨 Puzzetta',
+b_pet:'💜 Accarezza',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'🙆 Stiracchiata',b_look:'👀 Guarda in giro',b_fly:'🪰 Moscerino',b_doze:'😪 Ciondola dal sonno',b_dizzy:'😵‍💫 Vertigine',b_sneeze:'🤧 Starnuto',b_roll:'🔄 Rotola',b_read:'📖 Legge un libro',b_fart:'💨 Puzzetta',b_confetti:'🎉 Coriandoli',b_hiccup:'🫢 Singhiozzo',b_shiver:'🥶 Brivido',
 b_stats:'📋 Scheda',b_qr:'▦ QR code',b_time:'🕒 Mostra ora e meteo',n_scenes:'Le scene partono solo se è sveglio e senza umore forzato.',
 t_time:'Ora e meteo sul display',al_dur:'Durata umore',o_10s:'per 10 s',o_1m:'per 1 min',o_auto:'finché non torno ad auto',b_auto:'Auto',
 together:'Insieme da',h_mem:'Ricordi',h_char:'Carattere',h_diary:'Diario',
@@ -305,7 +307,7 @@ hi0:'vivace',hi1:'affettuoso',hi2:'dormiglione',hi3:'curioso',lo0:'pacato',lo1:'
 st_pup:'cucciolo',st_young:'giovane',st_adult:'adulto',
 w_clear:'sereno',w_cloudy:'nuvoloso',w_fog:'nebbia',w_rain:'pioggia',w_snow:'neve',w_storm:'temporale',w_unknown:'?',
 // toasts and messages
-x_pet:'💜 Carezza!',x_play:'🎾 Si gioca!',x_stats:'Scheda sul display',x_qr:'QR sul display',x_yawn:'🥱 Sbadiglio',x_stretch:'🙆 Stiracchiata',x_look:'👀 Si guarda in giro',x_fly:'🪰 Moscerino!',x_doze:'😪 Che sonno…',x_dizzy:'😵‍💫 Gira tutto!',x_sneeze:'🤧 Etciù!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, sta leggendo',x_fart:'💨 Prrr!',x_ok:'Ok',
+x_pet:'💜 Carezza!',x_play:'🎾 Si gioca!',x_stats:'Scheda sul display',x_qr:'QR sul display',x_yawn:'🥱 Sbadiglio',x_stretch:'🙆 Stiracchiata',x_look:'👀 Si guarda in giro',x_fly:'🪰 Moscerino!',x_doze:'😪 Che sonno…',x_dizzy:'😵‍💫 Gira tutto!',x_sneeze:'🤧 Etciù!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, sta leggendo',x_fart:'💨 Prrr!',x_confetti:'🎉 Festa!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_ok:'Ok',
 e_pass:'Password richiesta: questa rete non è salvata, inseriscila',e_err:'Errore: {0}',e_inuse:'Rete in uso: collegati prima a un\'altra',e_notsaved:'Rete non salvata',e_savefail:'Salvataggio non riuscito (archivio password non disponibile?)',e_phone:'Apri la pagina dal telefono, sulla rete di casa',e_down:'Scheda non raggiungibile',
 t_saved:'Salvato',t_savedrb:'Salvato, riavvio…',t_auto:'Umore automatico',t_mood:'Umore: {0}',t_phone:'Telefono registrato',t_done:'Fatto',t_pairing:'Accoppiamento aperto per 2 minuti',
 t_needssid:'Inserisci la rete',t_needpass:'Inserisci la password (o spunta «rete aperta»)',t_scanfail:'Scansione non riuscita, riprova',t_scanning:'Cerco…',
@@ -330,7 +332,7 @@ k_built:'Compilato',k_up:'Acceso da',k_heap:'Memoria libera',k_heapmin:'Minimo o
 },en:{
 n_home:'Pet',n_mem:'Memories',n_set:'Settings',n_info2:'Info',
 h_how:'How is it doing',h_cuddle:'Cuddles',h_scenes:'Scenes',h_ondisp:'On the display',h_mood:'Mood',
-b_pet:'💜 Pet',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',b_look:'👀 Look around',b_fly:'🪰 Gnat',b_doze:'😪 Nodding off',b_dizzy:'😵‍💫 Dizzy',b_sneeze:'🤧 Sneeze',b_roll:'🔄 Roll',b_read:'📖 Read a book',b_fart:'💨 Toot',
+b_pet:'💜 Pet',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',b_look:'👀 Look around',b_fly:'🪰 Gnat',b_doze:'😪 Nodding off',b_dizzy:'😵‍💫 Dizzy',b_sneeze:'🤧 Sneeze',b_roll:'🔄 Roll',b_read:'📖 Read a book',b_fart:'💨 Toot',b_confetti:'🎉 Confetti',b_hiccup:'🫢 Hiccups',b_shiver:'🥶 Shiver',
 b_stats:'📋 Card',b_qr:'▦ QR code',b_time:'🕒 Show time and weather',n_scenes:'Scenes only play when it is awake and no mood is forced.',
 t_time:'Time and weather on the display',al_dur:'Mood duration',o_10s:'for 10 s',o_1m:'for 1 min',o_auto:'until I go back to auto',b_auto:'Auto',
 together:'Together for',h_mem:'Memories',h_char:'Personality',h_diary:'Diary',
@@ -358,7 +360,7 @@ tr0:'Liveliness',tr1:'Cuddliness',tr2:'Sleepiness',tr3:'Curiosity',
 hi0:'lively',hi1:'affectionate',hi2:'sleepyhead',hi3:'curious',lo0:'calm',lo1:'independent',lo2:'tireless',lo3:'laid-back',balanced:'balanced',
 st_pup:'baby',st_young:'young',st_adult:'adult',
 w_clear:'clear',w_cloudy:'cloudy',w_fog:'fog',w_rain:'rain',w_snow:'snow',w_storm:'thunderstorm',w_unknown:'?',
-x_pet:'💜 Pet!',x_play:'🎾 Playtime!',x_stats:'Card on the display',x_qr:'QR on the display',x_yawn:'🥱 Yawn',x_stretch:'🙆 Stretch',x_look:'👀 Looking around',x_fly:'🪰 Gnat!',x_doze:'😪 So sleepy…',x_dizzy:'😵‍💫 Everything spins!',x_sneeze:'🤧 Achoo!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, reading',x_fart:'💨 Prrr!',x_ok:'Ok',
+x_pet:'💜 Pet!',x_play:'🎾 Playtime!',x_stats:'Card on the display',x_qr:'QR on the display',x_yawn:'🥱 Yawn',x_stretch:'🙆 Stretch',x_look:'👀 Looking around',x_fly:'🪰 Gnat!',x_doze:'😪 So sleepy…',x_dizzy:'😵‍💫 Everything spins!',x_sneeze:'🤧 Achoo!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, reading',x_fart:'💨 Prrr!',x_confetti:'🎉 Party!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_ok:'Ok',
 e_pass:'Password required: this network is not saved, enter it',e_err:'Error: {0}',e_inuse:'Network in use: connect to another one first',e_notsaved:'Network not saved',e_savefail:'Save failed (password storage unavailable?)',e_phone:'Open the page from the phone, on the home network',e_down:'Board unreachable',
 t_saved:'Saved',t_savedrb:'Saved, restarting…',t_auto:'Automatic mood',t_mood:'Mood: {0}',t_phone:'Phone registered',t_done:'Done',t_pairing:'Pairing open for 2 minutes',
 t_needssid:'Enter the network',t_needpass:'Enter the password (or tick «open network»)',t_scanfail:'Scan failed, try again',t_scanning:'Scanning…',
