@@ -13,10 +13,12 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "weather.h"
 
 static const char *TAG = "ota";
 
@@ -466,8 +468,9 @@ static fetch_t fetch(const char *url, size_t from, uint8_t *buf, size_t size, bo
         } else {
             got += r;
             if (got >= next_log) {
-                ESP_LOGI(TAG, "%u KB, free heap %u (min %u)", (unsigned)((from + got) >> 10),
-                         (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size());
+                ESP_LOGI(TAG, "%u KB, free heap %u (min %u, largest block %u)", (unsigned)((from + got) >> 10),
+                         (unsigned)esp_get_free_heap_size(), (unsigned)esp_get_minimum_free_heap_size(),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
                 next_log += 512 * 1024;
             }
         }
@@ -477,7 +480,8 @@ static fetch_t fetch(const char *url, size_t from, uint8_t *buf, size_t size, bo
     return res;
 }
 
-#define GITHUB_TRIES    4
+#define GITHUB_TRIES    6
+#define OTA_MIN_BLOCK   24000   /* TLS: 16 KB in + 4 KB out buffers, plus some room */
 
 static void github_task(void *arg)
 {
@@ -491,6 +495,11 @@ static void github_task(void *arg)
         if (i) {
             ESP_LOGW(TAG, "%s: retrying from byte %u", msg, (unsigned)(started ? s_pos : 0));
             vTaskDelay(pdMS_TO_TICKS(2000));
+        }
+        /* TLS allocates its 16 KB receive buffer in one piece when it connects: wait (up to
+         * 15 s) for the weather request to finish and for a large enough free block */
+        for (int w = 0; w < 30 && (weather_busy() || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < OTA_MIN_BLOCK); w++) {
+            vTaskDelay(pdMS_TO_TICKS(500));
         }
         msg = NULL;
         /* resume where the stream stopped: s_pos is only written by this task meanwhile */
