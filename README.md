@@ -130,6 +130,7 @@ If the home network is unreachable for 45 seconds, the setup AP opens again (the
 |---|---|
 | Short press | Pet it: heart eyes, then a rainbow |
 | Double press | Play (more fun, less energy) |
+| Triple press | A surprise: one of its scenes at random (also the 🎲 Surprise button in the web app) |
 | Long press (0.7-5 s, on release) | Clock / weather screen |
 | Hold 5 s | Stats card (name, age, personality, needs, counters) |
 | Hold 10 s | QR codes (Wi-Fi setup, if the AP is active, then the web page); any press closes them |

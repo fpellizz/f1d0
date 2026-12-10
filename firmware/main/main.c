@@ -207,6 +207,18 @@ static void start_scene(face_scene_t scene, bool announce)
     }
 }
 
+/* triple press: a surprise, any scene but never the same twice in a row */
+static face_scene_t random_scene(void)
+{
+    static face_scene_t last;
+    face_scene_t sc;
+    do {
+        sc = (face_scene_t)(1 + esp_random() % (FACE_SCENE_COUNT - 1));
+    } while (sc == last);
+    last = sc;
+    return sc;
+}
+
 static void apply_zzz(bool on)
 {
     static bool shown;
@@ -354,7 +366,7 @@ static void behaviour_loop(void)
             s_poke = BUTTON_NONE;
             portEXIT_CRITICAL(&s_lock);
         }
-        static const char *const BTN_NAMES[] = {"none", "short", "long", "double", "hold 5 s", "hold 10 s"};
+        static const char *const BTN_NAMES[] = {"none", "short", "long", "double", "hold 5 s", "hold 10 s", "triple"};
         if (btn != BUTTON_NONE) {
             ESP_LOGI(TAG, "button %s%s", BTN_NAMES[btn], asleep ? " (wake-up)" : "");
             last_button = now;
@@ -367,7 +379,7 @@ static void behaviour_loop(void)
         if (btn != BUTTON_NONE && ota_waiting_confirm()) {
             if (btn == BUTTON_LONG || btn == BUTTON_HOLD_STATS || btn == BUTTON_HOLD_QR) {
                 ota_confirm();
-            } else if (btn == BUTTON_SHORT || btn == BUTTON_DOUBLE) {
+            } else if (btn == BUTTON_SHORT || btn == BUTTON_DOUBLE || btn == BUTTON_TRIPLE) {
                 ota_cancel();
             }
             btn = BUTTON_NONE;
@@ -514,6 +526,12 @@ static void behaviour_loop(void)
             petting = false;
             rainbow_until = 0;
             mind_event(MIND_EV_PLAY, 0);
+        } else if (!asleep && present && btn == BUTTON_TRIPLE && !greeting) {
+            pet_until = 0;                          /* the scene starts over the idle face */
+            petting = false;
+            rainbow_until = 0;
+            play_until = 0;
+            pending_scene = random_scene();
         } else if (!asleep && present && phone_arrived && !greeting) {
             greeting = true;
             greet_start = now - SURPRISE_MS;        /* already awake: just the happy part */
