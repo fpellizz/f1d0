@@ -9,10 +9,11 @@ typedef enum {
     BUTTON_DOUBLE,          /* two short presses within BUTTON_DOUBLE_MS */
     BUTTON_HOLD_STATS,      /* still held after BUTTON_STATS_MS (reported while held) */
     BUTTON_HOLD_QR,         /* still held after BUTTON_QR_MS (reported while held) */
+    BUTTON_TRIPLE,          /* three short presses, each within BUTTON_DOUBLE_MS of the previous */
 } button_event_t;
 
 #define BUTTON_LONG_MS   700
-#define BUTTON_DOUBLE_MS 350   /* a single short press is reported this much later */
+#define BUTTON_DOUBLE_MS 350   /* single and double presses are reported this much later */
 #define BUTTON_STATS_MS  5000
 #define BUTTON_QR_MS     10000
 /* after a hold event, the release reports nothing */

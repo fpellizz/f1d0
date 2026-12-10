@@ -14,7 +14,8 @@ static const char *TAG = "button";
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static volatile button_event_t s_event;
 static volatile int64_t s_down_us;      /* 0 = not pressed */
-static volatile int64_t s_short_us;     /* release time of a short press waiting for a second one */
+static volatile int64_t s_short_us;     /* release time of the last short press of a series */
+static volatile uint8_t s_clicks;       /* short presses in the current series (0 = none) */
 static volatile uint8_t s_holds;        /* hold events already reported for the current press */
 
 static void IRAM_ATTR on_edge(void *arg)
@@ -34,12 +35,19 @@ static void IRAM_ATTR on_edge(void *arg)
         } else if (held >= BUTTON_LONG_MS * 1000LL) {
             s_event = BUTTON_LONG;
             s_short_us = 0;
+            s_clicks = 0;
         } else if (held >= DEBOUNCE_US) {
-            if (s_short_us != 0 && now - s_short_us <= BUTTON_DOUBLE_MS * 1000LL) {
-                s_event = BUTTON_DOUBLE;
+            if (s_clicks != 0 && now - s_short_us <= BUTTON_DOUBLE_MS * 1000LL) {
+                s_clicks++;
+            } else {
+                s_clicks = 1;
+            }
+            if (s_clicks >= 3) {
+                s_event = BUTTON_TRIPLE;    /* nothing longer exists: report it at once */
+                s_clicks = 0;
                 s_short_us = 0;
             } else {
-                s_short_us = now;   /* becomes BUTTON_SHORT unless a second press follows */
+                s_short_us = now;   /* reported as SHORT/DOUBLE unless another press follows */
             }
         }
         portEXIT_CRITICAL_ISR(&s_lock);
@@ -67,8 +75,9 @@ button_event_t button_take_event(void)
     portENTER_CRITICAL(&s_lock);
     button_event_t e = s_event;
     s_event = BUTTON_NONE;
-    if (e == BUTTON_NONE && s_short_us != 0 && now - s_short_us > BUTTON_DOUBLE_MS * 1000LL) {
-        e = BUTTON_SHORT;
+    if (e == BUTTON_NONE && s_clicks != 0 && now - s_short_us > BUTTON_DOUBLE_MS * 1000LL) {
+        e = s_clicks == 1 ? BUTTON_SHORT : BUTTON_DOUBLE;
+        s_clicks = 0;
         s_short_us = 0;
     }
     if (e == BUTTON_NONE && s_down_us != 0) {

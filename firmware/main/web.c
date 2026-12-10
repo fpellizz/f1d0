@@ -757,6 +757,8 @@ static esp_err_t act_post(httpd_req_t *req)
         app_poke(BUTTON_SHORT);
     } else if (strcmp(action, "play") == 0) {
         app_poke(BUTTON_DOUBLE);
+    } else if (strcmp(action, "random") == 0) {
+        app_poke(BUTTON_TRIPLE);        /* same as a triple press: a surprise scene */
     } else if (strcmp(action, "stats") == 0) {
         app_poke(BUTTON_HOLD_STATS);
     } else if (strcmp(action, "qr") == 0) {
