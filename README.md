@@ -1,6 +1,6 @@
 # F1d0 🟣
 
-A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purple-faced creature that lives on a 1.47" display. It has needs (energy, affection, fun), moods, a personality drawn at birth, memories, a diary and autonomous little scenes (yawning, chasing a fly, reading a book, rolling around). It notices when your phone is around (BLE or Wi-Fi) and reacts when you come back. You look after it with the BOOT button or with a small web app (Italian / English) served by the board itself.
+A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (purple by default) creature that lives on a 1.47" display. It has needs (energy, affection, fun), moods, a personality drawn at birth, memories, a diary and autonomous little scenes (yawning, chasing a fly, reading a book, rolling around). It notices when your phone is around (BLE or Wi-Fi) and reacts when you come back. You look after it with the BOOT button or with a small web app (Italian / English) served by the board itself.
 
 <p align="center">
   <img src="docs/img/device-love.png" width="560" alt="F1d0 with heart eyes after being petted">
@@ -33,6 +33,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a purp
 - 📶 **Setup access point** with a captive DNS and on-screen **QR codes** (Wi-Fi join + web page).
 - 🔐 **Saved Wi-Fi networks**: passwords are encrypted at rest with AES-256-GCM. This protects against someone reading a dump of the flash; it does **not** protect against someone who physically holds the board, since the key lives on the same device.
 - 🐱 **Pick its animal** for the web app (kitten, puppy, chick, koala, monkey, bunny, panda, hamster, fox, bear cub, penguin, piglet); the face follows the mood.
+- 🎨 **Pick its colour**: ten swatches or any custom colour (too dark ones are brightened); eyes, mouth, LED and the web app accent follow it.
 - 🌐 **Web app** with 4 tabs (Pet, Memories, Settings, Info), Italian / English (from the browser language, switchable in Settings), and an add-to-home-screen shortcut.
 - ⬆️ **Firmware updates from the web app**: upload a `.bin` (app-only or the full release image) or let F1d0 download the latest GitHub release itself. The new firmware is installed only after you press the BOOT button on the board within 30 s, and if it fails to start the previous one comes back (rollback). Settings, memories and saved networks are kept.
 - 🔘 **Button gestures** (see [Using it](#using-it)).

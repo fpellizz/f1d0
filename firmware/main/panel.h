@@ -22,3 +22,6 @@ void panel_show(panel_t panel);
 
 /** Refresh the stats card or the update screen (call about once a second while shown). */
 void panel_refresh(void);
+
+/** Accent colour of the titles (the pet colour), 0xRRGGBB; LVGL lock needed. */
+void panel_set_color(uint32_t rgb);

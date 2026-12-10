@@ -406,7 +406,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
              "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"farts\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
-             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"color\":\"%06lx\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
@@ -418,7 +418,7 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, (unsigned long)cfg.color, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -511,6 +511,22 @@ static esp_err_t config_post(httpd_req_t *req)
             return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "animal?");
         }
         strlcpy(c.animal, v, sizeof(c.animal));
+    }
+    if (field("color", v, sizeof(v))) {
+        /* "rrggbb"; too dark colours are brightened: the face must stand out on black */
+        char *end;
+        const unsigned long rgb = strtoul(v, &end, 16);
+        if (strlen(v) != 6 || *end || rgb > 0xFFFFFF) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "color?");
+        }
+        uint32_t r = rgb >> 16, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+        const uint32_t max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        if (max < 0x90) {
+            r = max ? r * 0x90 / max : 0x90;
+            g = max ? g * 0x90 / max : 0x90;
+            b = max ? b * 0x90 / max : 0x90;
+        }
+        c.color = r << 16 | g << 8 | b;
     }
     if (field("tz", v, sizeof(v)) && v[0]) {
         strlcpy(c.tz, v, sizeof(c.tz));

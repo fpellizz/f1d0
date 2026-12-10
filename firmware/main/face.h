@@ -26,6 +26,9 @@ const char *face_mood_name(face_mood_t mood);
 /** Main colour of a mood as 0xRRGGBB (e.g. to tint the RGB LED). */
 uint32_t face_mood_color(face_mood_t mood);
 
+/** Pet colour (0xRRGGBB) for every expression but the heart eyes; LVGL lock needed. */
+void face_set_color(uint32_t rgb);
+
 typedef enum {
     FACE_SCENE_NONE = 0,
     FACE_SCENE_YAWN,        /* squint, big "O" mouth, eyes close and reopen */
