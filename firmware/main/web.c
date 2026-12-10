@@ -136,6 +136,18 @@ static void restart_task(void *arg)
     esp_restart();
 }
 
+/* While the weather TLS session is open (~40 KB for a few seconds) requests wait:
+ * a page reload fires several at once and together they could drain the heap. */
+#define WEATHER_WAIT_MS 6000
+
+static esp_err_t gated(httpd_req_t *req)
+{
+    for (int t = 0; t < WEATHER_WAIT_MS && weather_busy(); t += 50) {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    return ((esp_err_t (*)(httpd_req_t *))req->user_ctx)(req);
+}
+
 /* ---- handlers ---- */
 
 static esp_err_t index_get(httpd_req_t *req)
@@ -826,7 +838,10 @@ esp_err_t web_start(void)
         {.uri = "/icon.svg", .method = HTTP_GET, .handler = icon_get},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
-        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(srv, &uris[i]), TAG, "uri %s", uris[i].uri);
+        httpd_uri_t u = uris[i];
+        u.user_ctx = (void *)u.handler;     /* every request goes through gated() */
+        u.handler = gated;
+        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(srv, &u), TAG, "uri %s", u.uri);
     }
     httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, not_found);
     ESP_LOGI(TAG, "listening on :80");
