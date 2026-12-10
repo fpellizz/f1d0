@@ -36,6 +36,7 @@ static uint32_t s_retry_ms = RETRY_MIN_MS;
 static bool s_sta_enabled;
 static void (*s_on_connected)(void);
 static esp_netif_t *s_ap_netif;
+static esp_netif_t *s_sta_netif;
 static bool s_dns_started;
 static volatile bool s_picking;     /* a scan for another saved network is running */
 static int s_not_found;             /* consecutive "network not found" for the current SSID */
@@ -351,7 +352,7 @@ esp_err_t net_start(void (*on_connected)(void))
 
     ESP_RETURN_ON_ERROR(esp_netif_init(), TAG, "netif");
     ESP_RETURN_ON_ERROR(esp_event_loop_create_default(), TAG, "event loop");
-    esp_netif_create_default_wifi_sta();
+    s_sta_netif = esp_netif_create_default_wifi_sta();
     s_ap_netif = esp_netif_create_default_wifi_ap();
     /* DHCP on the setup AP hands out 192.168.4.1 as DNS server (captive portal) */
     esp_netif_dhcps_stop(s_ap_netif);
@@ -393,6 +394,7 @@ esp_err_t net_start(void (*on_connected)(void))
         esp_timer_start_once(s_fallback_timer, FALLBACK_AP_MS * 1000ULL);
     }
     set_ap(!s_sta_enabled);
+    net_set_hostname(cfg.name);     /* before the first DHCP request */
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "wifi start");
 
     esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
@@ -400,7 +402,7 @@ esp_err_t net_start(void (*on_connected)(void))
     ESP_RETURN_ON_ERROR(esp_netif_sntp_init(&sntp), TAG, "sntp");
 
     if (mdns_init() == ESP_OK) {
-        mdns_hostname_set("f1d0");
+        mdns_hostname_set(s_st.host);
         mdns_instance_name_set("F1d0 desktop buddy");
         mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
     } else {
@@ -459,6 +461,51 @@ int net_scan(net_ap_t *out, int max)
     free(recs);
     ESP_LOGI(TAG, "scan: %d networks", count);
     return count;
+}
+
+/* lowercase letters and digits; anything else becomes one '-', none at the ends */
+static void host_from_name(const char *name, char *out, size_t size)
+{
+    size_t n = 0;
+    bool dash = false;
+    for (const char *p = name; *p && n + 1 < size; p++) {
+        char ch = *p;
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = (char)(ch - 'A' + 'a');
+        }
+        if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) {
+            if (dash && n && n + 2 < size) {
+                out[n++] = '-';
+            }
+            out[n++] = ch;
+            dash = false;
+        } else {
+            dash = true;
+        }
+    }
+    out[n] = '\0';
+    if (!n) {
+        strlcpy(out, "f1d0", size);
+    }
+}
+
+void net_set_hostname(const char *pet_name)
+{
+    char host[sizeof(s_st.host)];
+    host_from_name(pet_name, host, sizeof(host));
+    portENTER_CRITICAL(&s_lock);
+    const bool same = strcmp(host, s_st.host) == 0;
+    strlcpy(s_st.host, host, sizeof(s_st.host));
+    portEXIT_CRITICAL(&s_lock);
+    if (same) {
+        return;
+    }
+    if (s_sta_netif) {
+        esp_netif_set_hostname(s_sta_netif, host);      /* the router sees it at the next lease */
+    }
+    if (mdns_hostname_set(host) == ESP_OK) {            /* fails harmlessly before mdns_init() */
+        ESP_LOGI(TAG, "network name: %s.local", host);
+    }
 }
 
 void net_get(net_status_t *out)

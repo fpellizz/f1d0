@@ -399,7 +399,7 @@ static esp_err_t status_get(httpd_req_t *req)
 
     snprintf(s_json, sizeof(s_json),
              "{\"mood\":\"%s\",\"asleep\":%s,\"manual\":%s,\"time\":\"%s\","
-             "\"net\":{\"state\":%d,\"ip\":\"%s\",\"rssi\":%d,\"ap\":%s,\"reason\":%u,\"why\":\"%s\"},"
+             "\"net\":{\"state\":%d,\"ip\":\"%s\",\"host\":\"%s\",\"rssi\":%d,\"ap\":%s,\"reason\":%u,\"why\":\"%s\"},"
              "\"weather\":{\"valid\":%s,\"temp\":%.1f,\"code\":%d,\"label\":\"%s\",\"age_s\":%lld},"
              "\"ble\":{\"near\":%s,\"rssi\":%d,\"bonded\":%u,\"pairing\":%s,\"seen_s\":%lld},"
              "\"wphone\":{\"set\":%s,\"near\":%s,\"ip\":\"%s\"},"
@@ -410,7 +410,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
-             net.state, net.ip, net.rssi, net.ap_on ? "true" : "false", net.last_reason,
+             net.state, net.ip, net.host, net.rssi, net.ap_on ? "true" : "false", net.last_reason,
              net_reason_text(net.last_reason), w.valid ? "true" : "false", w.temp_c,
              w.code, weather_kind_label(w.kind), w.valid ? (now_us - w.updated_us) / 1000000 : -1LL,
              ble.near ? "true" : "false", ble.rssi, ble.bonded, ble.pairing ? "true" : "false",
@@ -592,6 +592,9 @@ static esp_err_t config_post(httpd_req_t *req)
     }
     if (c.has_location && (!old.has_location || c.lat != old.lat || c.lon != old.lon)) {
         weather_set_location(c.lat, c.lon);
+    }
+    if (strcmp(c.name, old.name) != 0) {
+        net_set_hostname(c.name);           /* <name>.local follows the pet name */
     }
     const bool restart = strcmp(c.ssid, old.ssid) != 0 || strcmp(c.pass, old.pass) != 0;
     memset(c.pass, 0, sizeof(c.pass));
