@@ -63,6 +63,7 @@ esp_err_t settings_init(void)
         .info_auto = true,
         .led_on = true,
         .led_night = true,
+        .color = 0xB15CFF,
     };
     strcpy(c.tz, DEFAULT_TZ);
     strcpy(c.name, "F1d0");
@@ -91,6 +92,10 @@ esp_err_t settings_init(void)
         load_str(h, "animal", animal, sizeof(animal));
         if (animal[0]) {
             strcpy(c.animal, animal);
+        }
+        uint32_t u32;
+        if (nvs_get_u32(h, "color", &u32) == ESP_OK && u32 <= 0xFFFFFF) {
+            c.color = u32;
         }
         if (nvs_get_u8(h, "has_loc", &u8) == ESP_OK) {
             c.has_location = u8 != 0;
@@ -170,6 +175,7 @@ esp_err_t settings_set(const settings_t *in)
     err |= nvs_set_str(h, "place", in->place);
     err |= nvs_set_str(h, "name", in->name);
     err |= nvs_set_str(h, "animal", in->animal);
+    err |= nvs_set_u32(h, "color", in->color);
     err |= nvs_set_u8(h, "has_loc", in->has_location);
     err |= save_float(h, "lat", in->lat);
     err |= save_float(h, "lon", in->lon);

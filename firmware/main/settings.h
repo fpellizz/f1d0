@@ -12,6 +12,7 @@ typedef struct {
     char place[32];         /* label only, shown on the info screen */
     char name[24];          /* the pet's name (ASCII: the display fonts have no accents) */
     char animal[12];        /* the pet's animal on the web page: "cat", "dog", ... */
+    uint32_t color;         /* the pet's colour (eyes, mouth, LED, page accent), 0xRRGGBB */
     bool has_location;
     float lat;
     float lon;

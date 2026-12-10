@@ -302,6 +302,13 @@ static void behaviour_loop(void)
         net_status_t net;
         net_get(&net);
         const bool night = in_night(&cfg);
+        static uint32_t shown_color = 0xB15CFF;      /* the face starts with the default colour */
+        if (cfg.color != shown_color && lvgl_port_lock(0)) {
+            face_set_color(cfg.color);
+            panel_set_color(cfg.color);
+            lvgl_port_unlock();
+            shown_color = cfg.color;
+        }
 
         /* inputs */
         button_event_t btn = button_take_event();

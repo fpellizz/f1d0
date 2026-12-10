@@ -59,6 +59,8 @@ small,.hint{color:var(--mut);font-size:13px}
 .tile b{display:block;font-size:12px;font-weight:400;color:var(--mut);margin-top:2px}.tile span{font-size:22px}.tile strong{display:block;font-size:18px}
 .an{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .an button{padding:8px 2px;font-size:13px}
+.sw{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.sw button,.sw label{width:42px;height:42px;min-height:0;padding:0;border-radius:50%;position:relative;cursor:pointer}
+.sw button.on,.sw label.on{outline:3px solid var(--fg);outline-offset:3px}.sw label{background:conic-gradient(red,#ff0,lime,cyan,blue,#f0f,red);display:block;margin:0}.sw input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .mg button{padding:8px 2px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mg button span{display:block;font-size:26px;line-height:1.2}.an button span{display:block;font-size:34px;line-height:1.2}
 #diary{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--card2)}
 #diary li{position:relative;padding:0 0 12px 12px}
@@ -156,6 +158,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <div class="row"><input id="pname" maxlength="23" autocomplete="off"><button style="flex:0 0 110px" class="pri" data-i18n="b_save" onclick="save({name:$('pname').value})"></button></div>
 <h3 data-i18n="h_animal"></h3>
 <div class="an" id="animals"></div>
+<h3 data-i18n="h_color"></h3>
+<div class="sw" id="colors"></div>
 </section>
 
 <section>
@@ -282,7 +286,7 @@ b_stats:'📋 Scheda',b_qr:'▦ QR code',b_time:'🕒 Mostra ora e meteo',n_scen
 t_time:'Ora e meteo sul display',al_dur:'Durata umore',o_10s:'per 10 s',o_1m:'per 1 min',o_auto:'finché non torno ad auto',b_auto:'Auto',
 together:'Insieme da',h_mem:'Ricordi',h_char:'Carattere',h_diary:'Diario',
 setup:'<b>Prima configurazione.</b> Scegli la rete Wi-Fi di casa nella scheda «Rete Wi-Fi» qui sotto, inserisci la password e premi «Salva e riavvia»: F1d0 si collegherà e la pagina sarà su <b>http://f1d0.local</b>. Su iPhone, se nella finestra «Accedi» non riesci a incollare la password, apri <b>http://192.168.4.1</b> in Safari.',
-h_pet:'Il cucciolo',l_name:'Nome (solo lettere senza accenti, max 23)',b_save:'Salva',h_animal:'Che animale è?',
+h_pet:'Il cucciolo',l_name:'Nome (solo lettere senza accenti, max 23)',b_save:'Salva',h_animal:'Che animale è?',h_color:'Di che colore è?',c_custom:'Personalizzato',c_b15cff:'viola',c_4f8cff:'azzurro',c_2fd4e8:'ciano',c_3de0a0:'menta',c_9be33a:'lime',c_ffd23f:'giallo',c_ff8a2b:'arancione',c_ff5a5f:'corallo',c_ff6fc8:'rosa',c_f2f2f7:'bianco',
 h_disp:'Display e LED',l_bright:'Luminosità:',c_info:'Mostra ogni minuto ora, data e meteo',n_info:'Con il tasto lungo la schermata si apre comunque.',
 c_led:'LED sotto il display (segue la faccia)',c_ledn:'Quando dorme il LED «respira»',
 h_night:'Notte',n_night:'Di notte dorme e non si fa svegliare dal telefono. Stessa ora = notte disattivata.',l_from:'Dalle',l_to:'Alle',b_savenight:'Salva notte',
@@ -337,7 +341,7 @@ b_stats:'📋 Card',b_qr:'▦ QR code',b_time:'🕒 Show time and weather',n_sce
 t_time:'Time and weather on the display',al_dur:'Mood duration',o_10s:'for 10 s',o_1m:'for 1 min',o_auto:'until I go back to auto',b_auto:'Auto',
 together:'Together for',h_mem:'Memories',h_char:'Personality',h_diary:'Diary',
 setup:'<b>First setup.</b> Pick your home Wi-Fi in the «Wi-Fi network» card below, enter the password and press «Save and restart»: F1d0 will connect and the page will be at <b>http://f1d0.local</b>. On iPhone, if you cannot paste the password in the «Log In» window, open <b>http://192.168.4.1</b> in Safari.',
-h_pet:'The pet',l_name:'Name (plain letters, no accents, max 23)',b_save:'Save',h_animal:'What animal is it?',
+h_pet:'The pet',l_name:'Name (plain letters, no accents, max 23)',b_save:'Save',h_animal:'What animal is it?',h_color:'What colour is it?',c_custom:'Custom',c_b15cff:'purple',c_4f8cff:'blue',c_2fd4e8:'cyan',c_3de0a0:'mint',c_9be33a:'lime',c_ffd23f:'yellow',c_ff8a2b:'orange',c_ff5a5f:'coral',c_ff6fc8:'pink',c_f2f2f7:'white',
 h_disp:'Display and LED',l_bright:'Brightness:',c_info:'Show time, date and weather every minute',n_info:'A long button press opens the screen anyway.',
 c_led:'LED under the display (follows the face)',c_ledn:'LED «breathes» while asleep',
 h_night:'Night',n_night:'At night it sleeps and the phone will not wake it up. Same hour = night disabled.',l_from:'From',l_to:'To',b_savenight:'Save night',
@@ -427,10 +431,11 @@ const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete n
 const MOODS={idle:'😐',happy:'😊',surprised:'😮',sleepy:'😴',angry:'😠',sad:'😢',wink:'😉',suspicious:'🤨',love:'😍'};
 const NEEDS=[['energy','var(--en)'],['affection','var(--af)'],['fun','var(--fu)']];
 const TABS=['home','memories','settings','info'];
+const COLORS=['b15cff','4f8cff','2fd4e8','3de0a0','9be33a','ffd23f','ff8a2b','ff5a5f','ff6fc8','f2f2f7'];
 const ANIMALS=[['cat','🐱'],['dog','🐶'],['chick','🐥'],['koala','🐨'],['monkey','🐵'],['bunny','🐰'],['panda','🐼'],['hamster','🐹'],['fox','🦊'],['bear','🐻'],['penguin','🐧'],['piglet','🐷']];
 const CAT={idle:'🐱',happy:'😸',surprised:'🙀',sleepy:'😺',angry:'😾',sad:'😿',wink:'😼',suspicious:'😼',love:'😻'};
 const MONKEY={surprised:'🙊',sad:'🙈'};
-let cfgSsid='',animal='',saved=[],scanOpen={},last=null;
+let cfgSsid='',animal='',petColor='',saved=[],scanOpen={},last=null;
 let netsData=null,scanList=null,diaryData=null,verData=null;
 const hash0=location.hash.slice(1);
 let tab='home',first=true,setup=false,ver='',busy={};
@@ -555,6 +560,11 @@ function setIcon(a){
   const e=(ANIMALS.find(x=>x[0]==a)||ANIMALS[0])[1];
   $('fav').href='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">'+e+'</text></svg>');
 }
+function markColor(c){let k=false;document.querySelectorAll('#colors button').forEach(b=>{const on=b.dataset.c==c;k|=on;b.classList.toggle('on',on)});
+  const l=document.querySelector('#colors label');if(l){l.classList.toggle('on',!k&&!!c);if(c)l.querySelector('input').value='#'+c}}
+function setColor(c){if(!/^[0-9a-f]{6}$/.test(c))return;petColor=c;document.documentElement.style.setProperty('--acc','#'+c);
+  document.querySelector('meta[name=theme-color]').content='#'+c;markColor(c)}
+function pickColor(c){c=c.replace('#','').toLowerCase();setColor(c);save({color:c})}
 function markAnimal(a){document.querySelectorAll('#animals button').forEach(b=>b.classList.toggle('on',b.dataset.a==a))}
 function renderFace(s){
   const a=s.cfg.animal||'cat',sl=!!(s.asleep||(s.pet&&s.pet.napping)),m=s.mood;
@@ -569,6 +579,7 @@ function renderFace(s){
   $('pface').textContent=f;$('pbadge').textContent=b;
   const c=$('moodico').classList;c.toggle('zz',sl);c.toggle('bn',!sl&&(m=='happy'||m=='love'));
   if(a!=animal){animal=a;setIcon(a);markAnimal(a)}
+  const pc=(s.cfg.color||'b15cff').toLowerCase();if(pc!=petColor)setColor(pc);
 }
 
 function render(s){
@@ -711,6 +722,12 @@ function buildChips(){
   ANIMALS.forEach(([id,e])=>{const b=document.createElement('button'),s=document.createElement('span');s.textContent=e;b.append(s,t('a_'+id));b.dataset.a=id;
     b.onclick=()=>{animal='';markAnimal(id);save({animal:id})};an.appendChild(b)});
   markAnimal(animal);
+  const sw=$('colors');sw.textContent='';
+  COLORS.forEach(c=>{const b=document.createElement('button');b.style.background='#'+c;b.dataset.c=c;b.title=t('c_'+c);b.setAttribute('aria-label',t('c_'+c));
+    b.onclick=()=>pickColor(c);sw.appendChild(b)});
+  const l=document.createElement('label'),i=document.createElement('input');i.type='color';i.setAttribute('aria-label',t('c_custom'));l.title=t('c_custom');
+  i.onchange=()=>pickColor(i.value);l.appendChild(i);sw.appendChild(l);
+  markColor(petColor);
 }
 // Fill every static string, then re-render everything that was built from data.
 function applyLang(){

@@ -280,3 +280,15 @@ void panel_show(panel_t panel)
     lv_obj_remove_flag(s_root, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(s_root);
 }
+
+void panel_set_color(uint32_t rgb)
+{
+    if (!s_root) {
+        return;
+    }
+    const lv_color_t c = lv_color_hex(rgb);
+    lv_obj_set_style_text_color(s_name, c, 0);
+    lv_obj_set_style_text_color(s_qr_title, c, 0);
+    lv_obj_set_style_text_color(s_ota_title, c, 0);
+    lv_obj_set_style_bg_color(s_ota_bar, c, LV_PART_INDICATOR);
+}

@@ -75,7 +75,7 @@ typedef struct {
     bool hearts;            /* replace eyes with heart sprites */
 } mood_style_t;
 
-#define FACE_PURPLE 0xB15CFF   /* main expression colour; only the heart eyes differ */
+#define FACE_PURPLE 0xB15CFF   /* default pet colour, marks the styles that use it; only the heart eyes differ */
 
 static const mood_style_t s_styles[FACE_MOOD_COUNT] = {
     [FACE_MOOD_IDLE] = {
@@ -114,6 +114,14 @@ static const mood_style_t s_styles[FACE_MOOD_COUNT] = {
         .mouth = MOUTH_SMILE, .look = true, .hearts = true,
     },
 };
+
+static uint32_t s_pet_color = FACE_PURPLE;   /* chosen on the web page */
+
+/* the colour of a style: the pet colour, unless the style has its own (heart eyes) */
+static uint32_t col(const mood_style_t *st)
+{
+    return st->color == FACE_PURPLE ? s_pet_color : st->color;
+}
 
 static const char *const s_names[FACE_MOOD_COUNT] = {
     "idle", "happy", "surprised", "sleepy", "angry", "sad", "wink", "suspicious", "love",
@@ -244,7 +252,7 @@ static void set_mouth(const mood_style_t *st)
         lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
         return;
     }
-    lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(s_mouth, lv_color_hex(col(st)), LV_PART_INDICATOR);
     switch (st->mouth) {
     case MOUTH_SMILE:   /* lower arc: 0 deg = 3 o'clock, clockwise */
         lv_obj_set_size(s_mouth, 56, 56);
@@ -510,7 +518,7 @@ static void scene_frame(uint32_t t)
             s_base_y = seg(t, 2100, 2500, y0 - 8, y0);
         }
         s_mouth_size = t < 1700 ? seg(t, 200, 900, 8, 44) : seg(t, 1700, 2200, 44, 0);
-        o_mouth(s_mouth_size, st->color);
+        o_mouth(s_mouth_size, col(st));
         break;
     }
     case FACE_SCENE_STRETCH: {
@@ -599,7 +607,7 @@ static void scene_frame(uint32_t t)
         if (t >= 2400) {
             s_eye_h[0] = s_eye_h[1] = seg(t, 2400, 2700, h0 * 86 / 100, h0);
         }
-        o_mouth(t < 2300 ? 14 + (int32_t)(4.0f * sinf(ft * 11.0f)) : 0, st->color);
+        o_mouth(t < 2300 ? 14 + (int32_t)(4.0f * sinf(ft * 11.0f)) : 0, col(st));
         /* "phew": a blink at the end */
         s_blink = (t > 2450 && t < 2650) ? seg(t, 2450, 2550, 0, 1000) - seg(t, 2550, 2650, 0, 1000) : 0;
         break;
@@ -622,7 +630,7 @@ static void scene_frame(uint32_t t)
         }
         s_eye_h[0] = s_eye_h[1] = h;
         s_base_y = y;
-        o_mouth(m, st->color);
+        o_mouth(m, col(st));
         if (t >= 1000 && t < 1800) {                  /* a droplet flies off to the lower right */
             const float dt = (t - 1000) / 1000.0f;
             small_dot((int32_t)(18.0f + 160.0f * dt), (int32_t)(s_base_y + 44 - 50.0f * dt + 150.0f * dt * dt), 7, 9,
@@ -750,7 +758,7 @@ static void scene_frame(uint32_t t)
         s_eye_h[0] = s_eye_h[1] = h;
         s_eye_w = w;
         s_base_y = y;
-        o_mouth(t >= 1250 && t < 1900 ? 14 : 0, st->color);
+        o_mouth(t >= 1250 && t < 1900 ? 14 : 0, col(st));
         /* the cloud puffs out from the bottom left corner and drifts up: white circles a bit
          * larger (the rim of the whole cloud), black ones to clear the inside, then the same
          * circles filled with a big rainbow, as if seen through a cloud-shaped window */
@@ -805,7 +813,7 @@ static void scene_frame(uint32_t t)
         if (t < 4300) {
             lv_obj_set_size(s_mouth, 56, 56);
             lv_arc_set_angles(s_mouth, 20, 160);
-            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
+            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(col(st)), LV_PART_INDICATOR);
             s_mouth_y = 18 - hop;
             lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -847,7 +855,7 @@ static void scene_frame(uint32_t t)
         s_gaze_y = 0;
         /* fed up after the first one: heavier eyelids */
         s_lid_drop[0] = s_lid_drop[1] = t < 3800 ? seg(t, 1000, 1300, 0, 14) : seg(t, 3800, 4100, 14, 0);
-        o_mouth(pulse > 150 ? 8 + 8 * pulse / 1000 : 0, st->color);
+        o_mouth(pulse > 150 ? 8 + 8 * pulse / 1000 : 0, col(st));
         if (word_t >= 0) {
             lv_obj_set_style_text_opa(s_word, (lv_opa_t)(word_t < 400 ? 200 : 200 - (word_t - 400) / 2), 0);
             lv_obj_align(s_word, LV_ALIGN_CENTER, 104, -40 - word_t / 25);
@@ -862,7 +870,7 @@ static void scene_frame(uint32_t t)
         /* cold: icy eyes, hunched, worried lids, trembling and chattering teeth */
         const bool cold = t < 2900;
         for (int i = 0; i < 2; i++) {
-            lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(cold ? ICY : st->color), 0);
+            lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(cold ? ICY : col(st)), 0);
         }
         const int32_t amp = t < 2400 ? 3 : t < 2900 ? 2 : 0;
         s_gaze_x = (t / 35) % 2 ? amp : -amp;
@@ -872,7 +880,7 @@ static void scene_frame(uint32_t t)
         s_base_y = cold ? seg(t, 0, 250, y0, y0 + 8) : seg(t, 2900, 3300, y0 + 8, y0);
         s_lid_angle = cold ? seg(t, 0, 300, 0, -14) : seg(t, 2900, 3300, -14, 0);
         s_lid_drop[0] = s_lid_drop[1] = cold ? seg(t, 0, 300, 0, 14) : seg(t, 2900, 3300, 14, 0);
-        o_mouth(t >= 200 && t < 2800 ? ((t / 70) % 2 ? 8 : 13) : 0, cold ? ICY : st->color);
+        o_mouth(t >= 200 && t < 2800 ? ((t / 70) % 2 ? 8 : 13) : 0, cold ? ICY : col(st));
         if (t >= 300 && t < 2900) {
             lv_obj_set_style_text_opa(s_word, (lv_opa_t)(t < 2300 ? 150 : seg(t, 2300, 2900, 150, 0)), 0);
             lv_obj_align(s_word, LV_ALIGN_CENTER, 100 + ((t / 35) % 2 ? 2 : -2), -44);
@@ -965,20 +973,20 @@ static void scene_frame(uint32_t t)
             }
         }
         if (drinking) {
-            o_mouth(10, st->color);
+            o_mouth(10, col(st));
             s_mouth_y = DRINK_MY;                       /* the straw ends here */
         } else if (t >= 5800 && t < 6500) {
             /* BURP: head jerks up, eyes wide, big "O" */
             const int32_t b = t < 5900 ? seg(t, 5800, 5900, 0, 1000) : seg(t, 6100, 6500, 1000, 0);
             s_base_y = y0 - 12 * b / 1000;
             s_eye_h[0] = s_eye_h[1] = h0 + h0 * 15 / 100 * b / 1000;
-            o_mouth(6 + 22 * b / 1000, st->color);
+            o_mouth(6 + 22 * b / 1000, col(st));
         } else if (t >= 6500 && t < 7300) {
             /* very satisfied: happy squint and a smile */
             s_eye_h[0] = s_eye_h[1] = t < 7000 ? seg(t, 6500, 6650, h0, h0 * 35 / 100) : seg(t, 7000, 7300, h0 * 35 / 100, h0);
             lv_obj_set_size(s_mouth, 56, 56);
             lv_arc_set_angles(s_mouth, 20, 160);
-            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
+            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(col(st)), LV_PART_INDICATOR);
             s_mouth_y = 18;
             lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -1082,7 +1090,7 @@ void face_create(lv_obj_t *parent)
         s_eye[i] = lv_obj_create(s_face);
         lv_obj_remove_style_all(s_eye[i]);
         lv_obj_set_style_bg_opa(s_eye[i], LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(st->color), 0);
+        lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(col(st)), 0);
         lv_obj_set_style_radius(s_eye[i], st->radius, 0);
     }
     /* Lids are created after the eyes so they draw on top of them */
@@ -1120,7 +1128,7 @@ void face_create(lv_obj_t *parent)
         s_zzz[i] = lv_label_create(s_face);
         lv_label_set_text(s_zzz[i], i == 2 ? "Z" : "z");
         lv_obj_set_style_text_font(s_zzz[i], i == 2 ? &lv_font_montserrat_28 : &lv_font_montserrat_20, 0);
-        lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(FACE_PURPLE), 0);
+        lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(s_pet_color), 0);
         lv_obj_add_flag(s_zzz[i], LV_OBJ_FLAG_HIDDEN);
     }
     /* book parts: width and colour of each thick line */
@@ -1223,7 +1231,7 @@ void face_set_mood(face_mood_t mood)
     s_mood = mood;
 
     for (int i = 0; i < 2; i++) {
-        lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(to->color), 0);
+        lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(col(to)), 0);
         lv_obj_set_style_radius(s_eye[i], to->radius, 0);
         animate(&s_eye_h[i], to->h[i], MORPH_MS, 0);
         animate(&s_lid_drop[i], to->lid_drop[i], MORPH_MS, 0);
@@ -1251,7 +1259,7 @@ const char *face_mood_name(face_mood_t mood)
 
 uint32_t face_mood_color(face_mood_t mood)
 {
-    return mood < FACE_MOOD_COUNT ? s_styles[mood].color : 0;
+    return mood < FACE_MOOD_COUNT ? col(&s_styles[mood]) : 0;
 }
 
 void face_set_visible(bool visible)
@@ -1263,6 +1271,20 @@ void face_set_visible(bool visible)
         lv_obj_remove_flag(s_face, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_face, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void face_set_color(uint32_t rgb)
+{
+    if (!s_face || rgb == s_pet_color) {
+        return;
+    }
+    s_pet_color = rgb;
+    for (int i = 0; i < 3; i++) {
+        lv_obj_set_style_text_color(s_zzz[i], lv_color_hex(rgb), 0);
+    }
+    if (s_scene == FACE_SCENE_NONE) {
+        face_set_mood(s_mood);      /* repaints eyes and mouth; a scene repaints them when it ends */
     }
 }
 
