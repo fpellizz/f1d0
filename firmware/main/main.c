@@ -16,6 +16,7 @@
 #include "esp_timer.h"
 #include "esp_lvgl_port.h"
 #include "face.h"
+#include "friends.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "info.h"
@@ -64,6 +65,7 @@ static const char *TAG = "f1d0";
 #define STATS_MS        15000   /* 5 s hold: stats card */
 #define QR_MS           25000   /* 10 s hold / setup AP: each QR code */
 #define BRIGHT_ASLEEP   8
+#define FRIEND_GREET_S  600     /* a friend back after this long (or met for the first time): a greeting */
 
 /* ---- state shared with other tasks (web server) ---- */
 
@@ -160,13 +162,44 @@ static void big_welcome(bool *petting, uint32_t *pet_until, uint32_t now)
     ESP_LOGI(TAG, "big welcome");
 }
 
-static void start_scene(face_scene_t scene)
+/* how a friend's scene is copied: another scene, or a short mood; pct = chance */
+typedef struct {
+    face_scene_t from, scene;
+    face_mood_t mood;
+    uint16_t ms;
+    uint8_t pct;
+} reaction_t;
+
+static const reaction_t REACTIONS[] = {
+    {FACE_SCENE_YAWN, FACE_SCENE_YAWN, FACE_MOOD_COUNT, 0, 70},         /* yawns are contagious */
+    {FACE_SCENE_STRETCH, FACE_SCENE_STRETCH, FACE_MOOD_COUNT, 0, 40},
+    {FACE_SCENE_SNEEZE, FACE_SCENE_NONE, FACE_MOOD_SURPRISED, 1500, 80},  /* "bless you!" */
+    {FACE_SCENE_FART, FACE_SCENE_NONE, FACE_MOOD_SUSPICIOUS, 3000, 90},   /* "what a smell..." */
+    {FACE_SCENE_CONFETTI, FACE_SCENE_CONFETTI, FACE_MOOD_COUNT, 0, 100},  /* party for two */
+    {FACE_SCENE_HICCUP, FACE_SCENE_NONE, FACE_MOOD_HAPPY, 2000, 60},      /* it laughs */
+    {FACE_SCENE_DRINK, FACE_SCENE_DRINK, FACE_MOOD_COUNT, 0, 30},         /* "me too!" */
+};
+
+static const reaction_t *reaction_for(face_scene_t scene)
+{
+    for (size_t i = 0; i < sizeof(REACTIONS) / sizeof(REACTIONS[0]); i++) {
+        if (REACTIONS[i].from == scene) {
+            return &REACTIONS[i];
+        }
+    }
+    return NULL;
+}
+
+static void start_scene(face_scene_t scene, bool announce)
 {
     if (lvgl_port_lock(0)) {
         face_play_scene(scene);
         lvgl_port_unlock();
     }
-    ESP_LOGI(TAG, "scene=%s", face_scene_name(scene));
+    ESP_LOGI(TAG, "scene=%s%s", face_scene_name(scene), announce ? "" : " (copying a friend)");
+    if (announce) {
+        friends_announce(scene);            /* reactions are not announced: no endless echo */
+    }
     if (scene == FACE_SCENE_FLY) {
         mind_event(MIND_EV_FLY, 0);
     } else if (scene == FACE_SCENE_FART) {
@@ -288,6 +321,9 @@ static void behaviour_loop(void)
     uint32_t last_info_refresh = 0;
     bool phone_was_near = false;
     weather_kind_t last_weather = WEATHER_UNKNOWN;
+    uint32_t react_at = 0;                  /* a friend's scene to copy, at this time */
+    const reaction_t *react = NULL;
+    face_scene_t echo_scene = FACE_SCENE_NONE;   /* the scene being copied: not announced */
 #if F1D0_HAS_RADAR
     bool last_uart_ok = false;
 #endif
@@ -397,7 +433,33 @@ static void behaviour_loop(void)
             last_uart_ok = uart_ok;
         }
 #endif
-        const bool company = present;      /* before the night masking: affection still grows */
+        /* friends (other F1d0 boards introduced on the page) */
+        friends_tick();
+        friend_ev_t fe;
+        while (friends_take_event(&fe)) {
+            if (fe.kind == FRIEND_EV_ARRIVED) {
+                const bool greet = fe.first || fe.away_s < 0 || fe.away_s >= FRIEND_GREET_S;
+                ESP_LOGI(TAG, "friend near: %s%s", fe.name, fe.first ? " (first meeting)" : "");
+                if (greet) {
+                    mind_friend(fe.name, fe.first, fe.away_s);
+                }
+                if (greet && !asleep && !greeting && !petting) {
+                    greeting = true;                /* surprised, then happy */
+                    greet_start = now;
+                    if (fe.first) {
+                        big_welcome(&petting, &pet_until, now);     /* hearts and a rainbow */
+                    }
+                }
+            } else if (fe.kind == FRIEND_EV_SCENE && !asleep && !react_at) {
+                const reaction_t *r = reaction_for(fe.scene);
+                if (r && esp_random() % 100 < r->pct) {
+                    react = r;
+                    react_at = now + rand_range(800, 2000);     /* a natural delay, on top of the BLE one */
+                    ESP_LOGI(TAG, "friend %s: %s", fe.name, face_scene_name(fe.scene));
+                }
+            }
+        }
+        const bool company = present || friends_any_near();  /* before the night masking */
         /* at night only the button counts */
         if (night && !pressed) {
             present = false;
@@ -534,6 +596,23 @@ static void behaviour_loop(void)
             pending_scene = FACE_SCENE_CONFETTI;
         }
 
+        /* copy a friend's scene, if nothing else is going on */
+        if (react_at && (int32_t)(now - react_at) >= 0) {
+            react_at = 0;
+            if (!asleep && manual == FACE_MOOD_COUNT && !greeting && !petting && !play_until &&
+                panel == PANEL_NONE && !info_requested && !face_scene_active() && pending_scene == FACE_SCENE_NONE) {
+                if (react->scene != FACE_SCENE_NONE) {
+                    pending_scene = echo_scene = react->scene;
+                } else {
+                    fidget = react->mood;
+                    fidget_until = now + react->ms;
+                    if ((int32_t)(fidget_until + 2000 - next_fidget) > 0) {
+                        next_fidget = fidget_until + 2000;
+                    }
+                }
+            }
+        }
+
         /* mood */
         face_mood_t mood;
         if (manual != FACE_MOOD_COUNT) {
@@ -590,8 +669,10 @@ static void behaviour_loop(void)
         if (pending_scene != FACE_SCENE_NONE) {
             if (asleep || manual != FACE_MOOD_COUNT) {
                 pending_scene = FACE_SCENE_NONE;
+                echo_scene = FACE_SCENE_NONE;
             } else if (mood == FACE_MOOD_IDLE && !info_requested && panel == PANEL_NONE && !face_scene_active()) {
-                start_scene(pending_scene);
+                start_scene(pending_scene, pending_scene != echo_scene);
+                echo_scene = FACE_SCENE_NONE;
                 /* no idle mood change on top of it: any face_set_mood() would cut the scene short
                  * (scenes chosen by mind_pick_scene already push next_fidget; these come from
                  * events or the web page) */
@@ -727,6 +808,7 @@ void app_main(void)
 
     ESP_ERROR_CHECK(settings_init());
     mind_init();
+    friends_init();
     ESP_ERROR_CHECK(button_init());
 #if F1D0_HAS_RADAR
     ESP_ERROR_CHECK(radar_init());

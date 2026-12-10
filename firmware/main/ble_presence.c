@@ -4,6 +4,7 @@
 
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "friends.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "host/ble_hs.h"
@@ -41,6 +42,11 @@ static const char *TAG = "ble";
 #define SCAN_WINDOW         48
 #define SWEEP_MS            5000
 #define RSSI_EMA_SHIFT      2       /* smoothed += (new - smoothed) / 4 */
+/* F1d0 beacon for friends (non-connectable): 1 s normally, 100 ms for a few seconds
+ * after an announcement, so a friend scanning 10 % of the time hears it quickly */
+#define BEACON_ITVL         1600
+#define BEACON_ITVL_BURST   160
+#define BURST_MS            4000
 
 typedef struct {
     ble_addr_t id_addr;             /* identity address (public / static random) */
@@ -61,8 +67,10 @@ static int16_t s_rssi_q4;           /* smoothed RSSI, x16 fixed point */
 static volatile bool s_paused;      /* scanning paused (firmware update needs the radio) */
 static bool s_started;              /* ble_presence_init() done */
 
-static struct ble_npl_event s_ev_pair, s_ev_forget;
-static struct ble_npl_callout s_co_pair_end, s_co_sweep;
+static struct ble_npl_event s_ev_pair, s_ev_forget, s_ev_beacon;
+static struct ble_npl_callout s_co_pair_end, s_co_sweep, s_co_burst_end;
+static volatile bool s_burst_req;   /* set by other tasks with s_ev_beacon */
+static bool s_burst;                /* host task */
 static SemaphoreHandle_t s_forget_done, s_forget_mutex;
 static int s_forget_rc;
 
@@ -203,8 +211,9 @@ static bool addr_is_peer(const ble_addr_t *a)
     return false;
 }
 
-static void on_adv(const ble_addr_t *addr, int8_t rssi)
+static void on_adv(const ble_addr_t *addr, int8_t rssi, const uint8_t *data, uint8_t len)
 {
+    friends_on_adv(data, len, rssi);        /* other F1d0 boards: any address */
     if (s_npeers == 0 || rssi == 127 || !addr_is_peer(addr)) {
         return;
     }
@@ -280,8 +289,58 @@ static const struct ble_gatt_svc_def s_svcs[] = {
     {0},
 };
 
+static bool pairing_active(void);
+
+/* the friends beacon, whenever the pairing window is closed */
+static void beacon_start(void)
+{
+    if (pairing_active() || !ble_hs_synced()) {
+        return;
+    }
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+    }
+    uint8_t data[BLE_HS_ADV_MAX_SZ];
+    const uint8_t len = friends_beacon(data, sizeof(data));
+    int rc = ble_gap_adv_set_data(data, len);
+    if (rc == 0) {
+        const uint16_t itvl = s_burst ? BEACON_ITVL_BURST : BEACON_ITVL;
+        struct ble_gap_adv_params p = {
+            .conn_mode = BLE_GAP_CONN_MODE_NON,
+            .disc_mode = BLE_GAP_DISC_MODE_NON,
+            .itvl_min = itvl,
+            .itvl_max = itvl + itvl / 8,
+        };
+        rc = ble_gap_adv_start(s_own_addr_type, NULL, BLE_HS_FOREVER, &p, gap_event, NULL);
+    }
+    if (rc != 0 && rc != BLE_HS_EALREADY) {
+        ESP_LOGW(TAG, "beacon start failed: %d", rc);
+    }
+}
+
+static void on_beacon(struct ble_npl_event *ev)
+{
+    (void)ev;
+    if (s_burst_req) {
+        s_burst_req = false;
+        s_burst = true;
+        ble_npl_callout_reset(&s_co_burst_end, ble_npl_time_ms_to_ticks32(BURST_MS));
+    }
+    beacon_start();
+}
+
+static void on_burst_end(struct ble_npl_event *ev)
+{
+    (void)ev;
+    s_burst = false;
+    beacon_start();
+}
+
 static void adv_start(void)
 {
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();                 /* the beacon gives way to the pairing window */
+    }
     struct ble_hs_adv_fields f = {0};
     f.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
     f.name = (const uint8_t *)DEV_NAME;
@@ -324,6 +383,7 @@ static void pairing_stop(const char *why)
     s_state.pairing = false;
     portEXIT_CRITICAL(&s_lock);
     ESP_LOGI(TAG, "pairing window closed (%s)", why);
+    beacon_start();
 }
 
 static void on_pair_end(struct ble_npl_event *ev)
@@ -388,11 +448,11 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
 
     switch (ev->type) {
     case BLE_GAP_EVENT_DISC:
-        on_adv(&ev->disc.addr, ev->disc.rssi);
+        on_adv(&ev->disc.addr, ev->disc.rssi, ev->disc.data, ev->disc.length_data);
         return 0;
 #if MYNEWT_VAL(BLE_EXT_ADV)
     case BLE_GAP_EVENT_EXT_DISC:
-        on_adv(&ev->ext_disc.addr, ev->ext_disc.rssi);
+        on_adv(&ev->ext_disc.addr, ev->ext_disc.rssi, ev->ext_disc.data, ev->ext_disc.length_data);
         return 0;
 #endif
     case BLE_GAP_EVENT_DISC_COMPLETE:
@@ -403,9 +463,12 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         if (ev->connect.status != 0) {
             if (pairing_active()) {
                 adv_start();
+            } else {
+                beacon_start();
             }
             return 0;
         }
+        beacon_start();                     /* connectable advertising ended with the link */
         ESP_LOGI(TAG, "connected (handle %d), requesting security", ev->connect.conn_handle);
         ble_gap_security_initiate(ev->connect.conn_handle);
         return 0;
@@ -414,6 +477,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         ESP_LOGI(TAG, "disconnected (reason 0x%x)", ev->disconnect.reason);
         if (pairing_active()) {
             adv_start();
+        } else {
+            beacon_start();
         }
         scan_start();
         return 0;
@@ -421,6 +486,8 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
     case BLE_GAP_EVENT_ADV_COMPLETE:
         if (pairing_active()) {
             adv_start();
+        } else {
+            beacon_start();
         }
         return 0;
 
@@ -467,6 +534,7 @@ static void on_sync(void)
     }
     refresh_peers();
     scan_start();
+    beacon_start();
     if (s_pairing_pending) {
         s_pairing_pending = false;
         on_pair_req(NULL);
@@ -535,6 +603,8 @@ esp_err_t ble_presence_init(void)
     ble_npl_event_init(&s_ev_forget, on_forget, NULL);
     ble_npl_callout_init(&s_co_pair_end, q, on_pair_end, NULL);
     ble_npl_callout_init(&s_co_sweep, q, on_sweep, NULL);
+    ble_npl_event_init(&s_ev_beacon, on_beacon, NULL);
+    ble_npl_callout_init(&s_co_burst_end, q, on_burst_end, NULL);
     ble_npl_callout_reset(&s_co_sweep, ble_npl_time_ms_to_ticks32(SWEEP_MS));
 
     s_inited = true;
@@ -600,4 +670,15 @@ void ble_presence_pause(bool pause)
         scan_start();
     }
     ESP_LOGI(TAG, "scan %s", pause ? "paused" : "resumed");
+}
+
+void ble_presence_beacon_update(bool burst)
+{
+    if (!s_inited) {
+        return;                             /* setup mode: no BLE */
+    }
+    if (burst) {
+        s_burst_req = true;
+    }
+    ble_npl_eventq_put(nimble_port_get_dflt_eventq(), &s_ev_beacon);
 }

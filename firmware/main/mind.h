@@ -103,3 +103,6 @@ const char *mind_stage_name(mind_stage_t stage);
 
 /** Copy the diary, newest first; returns the number of entries. */
 int mind_diary(mind_diary_entry_t *out, int max);
+
+/** A friend came near (first meeting or after away_s seconds, -1 unknown): needs and diary. */
+void mind_friend(const char *name, bool first, int32_t away_s);
