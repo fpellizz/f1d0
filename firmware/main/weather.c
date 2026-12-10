@@ -11,6 +11,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "ota.h"
 
 static const char *TAG = "weather";
 
@@ -25,6 +26,7 @@ static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static weather_t s_wx;
 static float s_lat, s_lon;
 static bool s_have_loc;
+static volatile bool s_fetching;   /* an HTTPS request is open: the OTA download waits for it */
 static bool s_online;       /* set by weather_refresh(): the TCP/IP stack is up */
 
 static weather_kind_t kind_from_wmo(int code)
@@ -170,7 +172,14 @@ static void weather_task(void *arg)
             wait = portMAX_DELAY;
             continue;
         }
+        if (ota_busy()) {
+            /* one TLS session at a time: the download needs a 16 KB buffer in one piece */
+            wait = pdMS_TO_TICKS(RETRY_MS);
+            continue;
+        }
+        s_fetching = true;
         esp_err_t err = fetch_once();
+        s_fetching = false;
         if (err != ESP_OK) {
             ESP_LOGW(TAG, "fetch failed: %s", esp_err_to_name(err));
         }
@@ -185,6 +194,11 @@ esp_err_t weather_start(void)
     }
     return xTaskCreate(weather_task, "weather", TASK_STACK, NULL, 3, &s_task) == pdPASS
                ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+bool weather_busy(void)
+{
+    return s_fetching;
 }
 
 void weather_refresh(void)

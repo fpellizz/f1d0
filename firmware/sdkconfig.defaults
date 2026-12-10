@@ -22,10 +22,10 @@ CONFIG_LV_FONT_MONTSERRAT_48=y
 # HTTP server: room for the status JSON / form headers
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 
-# mbedTLS: TLS buffers allocated only while a connection is open
-CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
-CONFIG_MBEDTLS_DYNAMIC_FREE_CONFIG_DATA=y
-CONFIG_MBEDTLS_DYNAMIC_FREE_CA_CERT=y
+# mbedTLS: static per-connection buffers. The dynamic ones re-allocate the 16 KB receive
+# buffer for every TLS record: during a 2.4 MB GitHub download the fragmented heap made
+# one of those allocations fail (v0.14.0 OTA). Static: allocated once when connecting.
+# CONFIG_MBEDTLS_DYNAMIC_BUFFER is not set
 
 # BLE (NimBLE): phone presence via bonding + IRK, coexists with Wi-Fi
 CONFIG_BT_ENABLED=y

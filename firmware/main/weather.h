@@ -37,3 +37,6 @@ uint32_t weather_kind_color(weather_kind_t kind);
 /** Mark the network as up and fetch now. Call it only after Wi-Fi got an IP:
  *  no fetch happens before the first call (lwIP may not be initialised yet). */
 void weather_refresh(void);
+
+/** True while a weather request is open (the OTA download waits for it). */
+bool weather_busy(void);
