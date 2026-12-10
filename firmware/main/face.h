@@ -41,6 +41,7 @@ typedef enum {
     FACE_SCENE_CONFETTI,    /* happy bouncing under falling confetti (milestones) */
     FACE_SCENE_HICCUP,      /* three hiccups, each a jolt and a "hic!" */
     FACE_SCENE_SHIVER,      /* cold: icy eyes trembling, chattering teeth, "brrr" */
+    FACE_SCENE_DRINK,       /* sips from a glass with a straw, "slurp", then a "burp!" */
     FACE_SCENE_COUNT,
 } face_scene_t;
 

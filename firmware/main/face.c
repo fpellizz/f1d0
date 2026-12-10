@@ -44,6 +44,15 @@
 #define RAINBOW_OUT      (RAINBOW_IN + 6 * RAINBOW_BAND)
 #define RAINBOW_DY       158    /* its centre, below the cloud origin */
 enum { BOOK_COVER, BOOK_PAGES, BOOK_SPINE, BOOK_TITLE, BOOK_TITLE2, BOOK_TURN, BOOK_PARTS };
+/* drink scene: a glass at the bottom right, a bendy straw up to the mouth */
+enum { GLASS_STRAW, GLASS_SIP, GLASS_SHINE, GLASS_CUP, GLASS_LINES };
+#define GLASS_X          120    /* centre, from the screen centre */
+#define GLASS_TOP        22
+#define GLASS_BOT        82
+#define GLASS_HALF       22     /* half width, wall axis */
+#define DRINK_MX         10     /* mouth position while drinking (gaze_x, mouth y) */
+#define DRINK_MY         46
+#define DRINK_COLOR      0xFF9F1C
 
 typedef enum {
     MOUTH_NONE = 0,
@@ -121,7 +130,10 @@ static lv_obj_t *s_zzz[3];
 static lv_obj_t *s_book[BOOK_PARTS];  /* thick lines: the book is seen from the back, tilted */
 static lv_obj_t *s_puff[18];    /* cloud: 6 white circles (rim), 6 black (inside), 6 rainbow-filled */
 static lv_grad_dsc_t s_puff_grad[6];
-static lv_obj_t *s_word;        /* "prrr", "hic!", "brrr" */
+static lv_obj_t *s_word;        /* "prrr", "hic!", "brrr", "slurp", "burp!" */
+static lv_obj_t *s_glass[GLASS_LINES];
+static lv_obj_t *s_drink;       /* the drink inside the glass */
+static lv_point_precise_t s_glass_pts[GLASS_LINES][4];
 #define CONFETTI_N 18
 static lv_obj_t *s_confetti[CONFETTI_N];
 static struct {
@@ -379,9 +391,10 @@ static const uint32_t s_scene_ms[FACE_SCENE_COUNT] = {
     [FACE_SCENE_CONFETTI] = 4800,
     [FACE_SCENE_HICCUP] = 4300,
     [FACE_SCENE_SHIVER] = 3400,
+    [FACE_SCENE_DRINK] = 7700,
 };
 static const char *const s_scene_names[FACE_SCENE_COUNT] = {
-    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze", "roll", "read", "fart", "confetti", "hiccup", "shiver",
+    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze", "roll", "read", "fart", "confetti", "hiccup", "shiver", "drink",
 };
 
 /* value of a segment [t0,t1] going a -> b, eased; outside: clamped */
@@ -444,6 +457,40 @@ static void small_dot(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t color
     lv_obj_set_size(s_fly, w, h);
     lv_obj_align(s_fly, LV_ALIGN_CENTER, x, y);
     lv_obj_remove_flag(s_fly, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* one line of the glass, n points in screen coordinates */
+static void glass_line(int part, const lv_point_precise_t *pts, int n)
+{
+    lv_obj_invalidate(s_glass[part]);
+    for (int i = 0; i < n; i++) {
+        s_glass_pts[part][i] = pts[i];
+    }
+    lv_line_set_points(s_glass[part], s_glass_pts[part], n);
+    lv_obj_remove_flag(s_glass[part], LV_OBJ_FLAG_HIDDEN);
+}
+
+/* the part of the straw polyline p[0..2] between distances a and b from its bottom end */
+static void straw_piece(const lv_point_precise_t *p, float a, float b)
+{
+    const float l1 = hypotf(p[1].x - p[0].x, p[1].y - p[0].y);
+    const float l2 = hypotf(p[2].x - p[1].x, p[2].y - p[1].y);
+    if (b - a < 2.0f) {
+        lv_obj_add_flag(s_glass[GLASS_SIP], LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_point_precise_t out[3];
+    int n = 0;
+    const float d[2] = {a, b};
+    for (int k = 0; k < 2; k++) {
+        if (k == 1 && a < l1 && b > l1) {
+            out[n++] = p[1];                            /* the bend is inside the piece */
+        }
+        const float f = d[k] <= l1 ? d[k] / l1 : (d[k] - l1) / l2;
+        const lv_point_precise_t *s0 = d[k] <= l1 ? &p[0] : &p[1], *s1 = d[k] <= l1 ? &p[1] : &p[2];
+        out[n++] = (lv_point_precise_t){s0->x + (s1->x - s0->x) * f, s0->y + (s1->y - s0->y) * f};
+    }
+    glass_line(GLASS_SIP, out, n);
 }
 
 static void scene_frame(uint32_t t)
@@ -835,6 +882,131 @@ static void scene_frame(uint32_t t)
         }
         break;
     }
+    case FACE_SCENE_DRINK: {
+        /* the glass comes up from the bottom, four sips through a bendy straw (the drink
+         * climbs the straw, the level drops), a last "slurp" on the empty glass, the glass
+         * goes away... and a "burp!" */
+        const int32_t dy = t < 700 ? seg(t, 0, 700, 130, 0) : seg(t, 4800, 5300, 0, 130);
+        const bool glass = t < 5300;
+        const bool drinking = t >= 700 && t < 4900;
+        int32_t h = h0, y = y0;
+        if (t < 4900) {
+            /* "ooh, a drink!", then the drinking pose: eyes on the straw, half closed */
+            h = t < 700 ? seg(t, 0, 400, h0, h0 * 110 / 100) : seg(t, 700, 1000, h0 * 110 / 100, h0 * 55 / 100);
+            y = seg(t, 400, 1000, y0, -24);
+            s_gaze_x = seg(t, 200, 800, 0, DRINK_MX);
+            s_gaze_y = seg(t, 200, 800, 0, 4);
+        } else {
+            h = seg(t, 4900, 5300, h0 * 55 / 100, h0);
+            y = seg(t, 4900, 5300, -24, y0);
+            s_gaze_x = seg(t, 4900, 5300, DRINK_MX, 0);
+            s_gaze_y = seg(t, 4900, 5300, 4, 0);
+        }
+        /* sips: 4 x 800 ms from 1000 ms; inside one: drink climbs (0-250), gulp (250-550),
+         * straw empties (550-650) */
+        float level = 1.0f;
+        int32_t sip_t = -1;
+        if (t >= 1000 && t < 4200) {
+            const uint32_t k = (t - 1000) / 800;
+            sip_t = (int32_t)((t - 1000) % 800);
+            const float gulp = sip_t < 250 ? 0.0f : sip_t < 550 ? (sip_t - 250) / 300.0f : 1.0f;
+            level = 1.0f - (k + gulp) / 4.0f;
+            if (sip_t >= 520 && sip_t < 680) {          /* swallow: a little bob and squeeze */
+                y += 3;
+                h = h * 85 / 100;
+            }
+        } else if (t >= 4200) {
+            level = 0.0f;
+        }
+        if (t >= 4200 && t < 4800) {                    /* "slurp": cheeks in, eyes shut */
+            h = seg(t, 4200, 4300, h0 * 55 / 100, 10);
+            s_gaze_x = DRINK_MX + ((t / 40) % 2 ? 2 : -2);
+        }
+        s_eye_h[0] = s_eye_h[1] = h;
+        s_base_y = y;
+        if (glass) {
+            const float gx = DISPLAY_CX + GLASS_X, top = DISPLAY_CY + GLASS_TOP + dy, bot = DISPLAY_CY + GLASS_BOT + dy;
+            const int32_t full = GLASS_BOT - GLASS_TOP - 10;
+            const int32_t lh = (int32_t)(full * level);
+            if (lh >= 2) {
+                lv_obj_set_pos(s_drink, (int32_t)gx - GLASS_HALF + 2, (int32_t)bot - 2 - lh);
+                lv_obj_set_size(s_drink, 2 * GLASS_HALF - 4, lh);
+                lv_obj_remove_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+            } else {
+                lv_obj_add_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+            }
+            const lv_point_precise_t straw[3] = {
+                {gx + 6, bot - 6}, {gx + 6, top - 12},
+                {DISPLAY_CX + DRINK_MX + 4, DISPLAY_CY + DRINK_MY + 2 + dy},
+            };
+            glass_line(GLASS_STRAW, straw, 3);
+            const float len = hypotf(straw[1].x - straw[0].x, straw[1].y - straw[0].y)
+                            + hypotf(straw[2].x - straw[1].x, straw[2].y - straw[1].y);
+            /* the drink in the straw: climbs to the mouth, then drains from the bottom */
+            if (sip_t >= 0 && sip_t < 650 && lh >= 2) {
+                const float up = sip_t < 250 ? len * sip_t / 250.0f : len;
+                const float from = sip_t < 550 ? 0 : len * (sip_t - 550) / 100.0f;
+                straw_piece(straw, from, up);
+            } else if (t >= 4200 && t < 4800 && (t / 90) % 3 == 0) {
+                straw_piece(straw, len * 0.55f, len);   /* slurp: only bits come up */
+            } else {
+                lv_obj_add_flag(s_glass[GLASS_SIP], LV_OBJ_FLAG_HIDDEN);
+            }
+            const lv_point_precise_t shine[2] = {{gx - 14, top + 8}, {gx - 14, bot - 10}};
+            glass_line(GLASS_SHINE, shine, 2);
+            const lv_point_precise_t cup[4] = {
+                {gx - GLASS_HALF, top}, {gx - GLASS_HALF, bot}, {gx + GLASS_HALF, bot}, {gx + GLASS_HALF, top},
+            };
+            glass_line(GLASS_CUP, cup, 4);
+        } else {
+            lv_obj_add_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+            for (int i = 0; i < GLASS_LINES; i++) {
+                lv_obj_add_flag(s_glass[i], LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        if (drinking) {
+            o_mouth(10, st->color);
+            s_mouth_y = DRINK_MY;                       /* the straw ends here */
+        } else if (t >= 5800 && t < 6500) {
+            /* BURP: head jerks up, eyes wide, big "O" */
+            const int32_t b = t < 5900 ? seg(t, 5800, 5900, 0, 1000) : seg(t, 6100, 6500, 1000, 0);
+            s_base_y = y0 - 12 * b / 1000;
+            s_eye_h[0] = s_eye_h[1] = h0 + h0 * 15 / 100 * b / 1000;
+            o_mouth(6 + 22 * b / 1000, st->color);
+        } else if (t >= 6500 && t < 7300) {
+            /* very satisfied: happy squint and a smile */
+            s_eye_h[0] = s_eye_h[1] = t < 7000 ? seg(t, 6500, 6650, h0, h0 * 35 / 100) : seg(t, 7000, 7300, h0 * 35 / 100, h0);
+            lv_obj_set_size(s_mouth, 56, 56);
+            lv_arc_set_angles(s_mouth, 20, 160);
+            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(st->color), LV_PART_INDICATOR);
+            s_mouth_y = 18;
+            lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+        }
+        /* words: "slurp" by the glass, then "burp!" rising from the mouth */
+        static const char *const slurp = "slurp", *const burp = "burp!";
+        if (t >= 4200 && t < 5000) {
+            if (lv_label_get_text(s_word) != slurp) {
+                lv_label_set_text_static(s_word, slurp);
+            }
+            lv_obj_set_style_text_opa(s_word, (lv_opa_t)(t < 4700 ? 170 : seg(t, 4700, 5000, 170, 0)), 0);
+            lv_obj_align(s_word, LV_ALIGN_CENTER, 92 + ((t / 60) % 2 ? 1 : -1), -62);
+            lv_obj_remove_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        } else if (t >= 5820 && t < 6900) {
+            if (lv_label_get_text(s_word) != burp) {
+                lv_label_set_text_static(s_word, burp);
+            }
+            const int32_t wt = (int32_t)t - 5820;
+            lv_obj_set_style_text_opa(s_word, (lv_opa_t)(wt < 600 ? 230 : 230 - (wt - 600) * 230 / 480), 0);
+            lv_obj_align(s_word, LV_ALIGN_CENTER, 70 + wt / 40, 34 - wt / 14);
+            lv_obj_remove_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_blink = (t > 7350 && t < 7550) ? seg(t, 7350, 7450, 0, 1000) - seg(t, 7450, 7550, 0, 1000) : 0;
+        break;
+    }
     default:
         break;
     }
@@ -860,6 +1032,10 @@ static void scene_stop(void)
     lv_obj_add_flag(s_word, LV_OBJ_FLAG_HIDDEN);
     for (int i = 0; i < CONFETTI_N; i++) {
         lv_obj_add_flag(s_confetti[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_add_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+    for (int i = 0; i < GLASS_LINES; i++) {
+        lv_obj_add_flag(s_glass[i], LV_OBJ_FLAG_HIDDEN);
     }
     for (int i = 0; i < 2; i++) {
         lv_obj_remove_flag(s_lid[i], LV_OBJ_FLAG_HIDDEN);
@@ -989,6 +1165,26 @@ void face_create(lv_obj_t *parent)
         lv_obj_set_style_bg_color(s_confetti[i], lv_color_hex(col[i % 7]), 0);   /* positions are random */
         lv_obj_set_style_radius(s_confetti[i], 1, 0);
         lv_obj_add_flag(s_confetti[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    /* glass: the drink (a plain box) under the lines; straw, drink in the straw, shine, glass */
+    s_drink = lv_obj_create(s_face);
+    lv_obj_remove_style_all(s_drink);
+    lv_obj_set_style_bg_opa(s_drink, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(s_drink, lv_color_hex(DRINK_COLOR), 0);
+    lv_obj_set_style_radius(s_drink, 3, 0);
+    lv_obj_add_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+    static const struct { uint8_t w; uint32_t color; lv_opa_t opa; } glass[GLASS_LINES] = {
+        [GLASS_STRAW] = {7, 0xF4F4F4, LV_OPA_COVER}, [GLASS_SIP] = {3, DRINK_COLOR, LV_OPA_COVER},
+        [GLASS_SHINE] = {3, 0xFFFFFF, 110},          [GLASS_CUP] = {4, 0xBFE3FF, 220},
+    };
+    for (int i = 0; i < GLASS_LINES; i++) {
+        s_glass[i] = lv_line_create(s_face);
+        lv_obj_set_pos(s_glass[i], 0, 0);
+        lv_obj_set_style_line_width(s_glass[i], glass[i].w, 0);
+        lv_obj_set_style_line_color(s_glass[i], lv_color_hex(glass[i].color), 0);
+        lv_obj_set_style_line_opa(s_glass[i], glass[i].opa, 0);
+        lv_obj_set_style_line_rounded(s_glass[i], true, 0);
+        lv_obj_add_flag(s_glass[i], LV_OBJ_FLAG_HIDDEN);
     }
     s_word = lv_label_create(s_face);
     lv_label_set_text(s_word, "prrr");
