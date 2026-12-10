@@ -24,6 +24,7 @@
 #include "lwip/sockets.h"
 #include "net.h"
 #include "friends.h"
+#include "netwatch.h"
 #include "phone_wifi.h"
 #include "mind.h"
 #include "button.h"
@@ -322,13 +323,13 @@ static esp_err_t version_get(httpd_req_t *req)
              "{\"version\":\"%s\",\"project\":\"%s\",\"idf\":\"%s\",\"built\":\"%s %s\","
              "\"chip\":\"%s\",\"rev\":\"v%d.%d\",\"flash_mb\":%lu,"
              "\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"reset\":\"%s\","
-             "\"heap\":%u,\"heap_min\":%u,\"uptime_s\":%lld,\"rssi\":%d,\"ip\":\"%s\",\"ssid\":%s}",
+             "\"heap\":%u,\"heap_min\":%u,\"uptime_s\":%lld,\"rssi\":%d,\"ip\":\"%s\",\"ssid\":%s,\"rejoins\":%lu}",
              app->version, app->project_name, app->idf_ver, app->date, app->time,
              CONFIG_IDF_TARGET, chip.revision / 100, chip.revision % 100, (unsigned long)(flash >> 20),
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], reset_text(esp_reset_reason()),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT),
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_DEFAULT), esp_timer_get_time() / 1000000,
-             net.state == NET_CONNECTED ? net.rssi : 0, net.ip, ssid);
+             net.state == NET_CONNECTED ? net.rssi : 0, net.ip, ssid, (unsigned long)netwatch_rejoins());
     httpd_resp_set_type(req, "application/json");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, s_json);

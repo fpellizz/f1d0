@@ -77,6 +77,9 @@ void mind_tick(bool asleep, bool company, bool clock_synced);
 /** Something happened. See mind_event_t for `arg`. */
 void mind_event(mind_event_t ev, int32_t arg);
 
+/** Save needs, memories and diary now (before a planned restart). Behaviour task only. */
+void mind_save_now(void);
+
 /** Mood for an idle fidget, from the needs, the personality and the weather. */
 face_mood_t mind_pick_mood(const weather_t *w);
 

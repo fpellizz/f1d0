@@ -17,6 +17,7 @@
 #include "esp_lvgl_port.h"
 #include "face.h"
 #include "friends.h"
+#include "netwatch.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "info.h"
@@ -570,6 +571,13 @@ static void behaviour_loop(void)
             }
         }
         mind_tick(asleep, company, net.time_synced);
+        if (netwatch_wants_restart()) {
+            /* the Wi-Fi link stayed dead even after a rejoin: a clean start is the last resort */
+            mind_save_now();
+            ESP_LOGE(TAG, "restarting: Wi-Fi link stuck");
+            vTaskDelay(pdMS_TO_TICKS(300));
+            esp_restart();
+        }
 
         /* manual override from the web page */
         portENTER_CRITICAL(&s_lock);
@@ -846,6 +854,9 @@ void app_main(void)
         }
         if (phone_wifi_start() != ESP_OK) {
             ESP_LOGE(TAG, "Wi-Fi phone presence unavailable");
+        }
+        if (netwatch_start() != ESP_OK) {
+            ESP_LOGE(TAG, "Wi-Fi health check unavailable");
         }
     }
     /* BLE is not needed while only the setup AP runs, and it would compete for the radio */
