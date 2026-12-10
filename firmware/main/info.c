@@ -107,7 +107,7 @@ void info_update(void)
         }
         lv_obj_set_style_text_color(s_net, lv_color_hex(0xFFB74D), 0);
     } else if (net.state == NET_CONNECTED) {
-        lv_label_set_text_fmt(s_net, "f1d0.local  -  %s", net.ip);
+        lv_label_set_text_fmt(s_net, "%s.local  -  %s", net.host, net.ip);
         lv_obj_set_style_text_color(s_net, lv_color_hex(0x757575), 0);
     } else {
         lv_label_set_text_fmt(s_net, "Wi-Fi: connessione a %s...", cfg.ssid);

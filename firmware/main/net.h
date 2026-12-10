@@ -14,6 +14,7 @@ typedef struct {
     net_state_t state;
     bool ap_on;             /* setup AP active (no credentials, or station failing) */
     char ip[16];            /* station IP, "" if none */
+    char host[33];          /* network name: <host>.local (mDNS) and DHCP hostname */
     char ap_ssid[16];       /* setup AP name and its per-boot random password */
     char ap_pass[12];
     int8_t rssi;
@@ -31,7 +32,7 @@ typedef struct {
 /** Blocking scan (~2-3 s) of 2.4 GHz networks, strongest first, one entry per SSID. -1 on error. */
 int net_scan(net_ap_t *out, int max);
 
-/** Start Wi-Fi (station and/or setup AP), SNTP and mDNS "f1d0.local". Needs settings_init(). */
+/** Start Wi-Fi (station and/or setup AP), SNTP and mDNS "<pet name>.local". Needs settings_init(). */
 esp_err_t net_start(void (*on_connected)(void));
 
 void net_get(net_status_t *out);
@@ -41,3 +42,6 @@ const char *net_reason_text(uint8_t reason);
 
 /** Re-apply the timezone from the settings. */
 void net_apply_tz(void);
+
+/** Network name from the pet name ("Luna Blu" -> "luna-blu"): mDNS at once, DHCP at the next lease. */
+void net_set_hostname(const char *pet_name);

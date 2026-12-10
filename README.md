@@ -119,7 +119,7 @@ esptool -p /dev/ttyACM0 write-flash 0 factory.bin           # restore
 1. On first boot (no saved network) F1d0 opens an access point named `F1d0-XXXX` with a **random password generated at every boot**, and cycles on screen: the Wi-Fi QR code (with SSID and password written out), then the web page QR code.
 2. Join the AP and open `http://192.168.4.1`. On Android, if the page does not load, turn off mobile data or tap "Sign in to network".
 3. Pick your **2.4 GHz** network and enter its password. The device reboots.
-4. Open `http://f1d0.local` or the IP address shown on the info screen.
+4. Open `http://f1d0.local` or the IP address shown on the info screen. The address follows the pet's name: call it «Luna» and it becomes `http://luna.local` (handy with more than one F1d0 on the same network: give each a different name).
 
 If the home network is unreachable for 45 seconds, the setup AP opens again (the QR codes are then shown only on a 10-second button hold).
 
