@@ -204,6 +204,11 @@ static void save(void)
     nvs_close(h);
 }
 
+void mind_save_now(void)
+{
+    save();
+}
+
 static void draw_personality(void)
 {
     for (int i = 0; i < MIND_TRAIT_COUNT; i++) {
