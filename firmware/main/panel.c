@@ -199,8 +199,8 @@ void panel_refresh(void)
         snprintf(text, sizeof(text), "%d", (int)(need[i] + 0.5f));
         lv_label_set_text(s_val[i], text);
     }
-    snprintf(text, sizeof(text), "Carezze %lu   Giochi %lu   Moscerini %lu", (unsigned long)mem.pets,
-             (unsigned long)mem.plays, (unsigned long)mem.flies);
+    snprintf(text, sizeof(text), "Carezze %lu   Giochi %lu   Puzzette %lu", (unsigned long)mem.pets,
+             (unsigned long)mem.plays, (unsigned long)mem.farts);
     lv_label_set_text(s_counts, text);
 }
 

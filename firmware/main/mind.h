@@ -27,6 +27,7 @@ typedef enum {
     MIND_EV_ALONE,          /* nobody around: dozed off */
     MIND_EV_WEATHER,        /* weather changed (novelty); arg = weather_kind_t */
     MIND_EV_FLY,            /* chased a fly (scene) */
+    MIND_EV_FART,           /* the fart scene played */
     MIND_EV_COUNT,
 } mind_event_t;
 
@@ -56,7 +57,7 @@ typedef struct {
 
 typedef struct {
     time_t born;            /* 0 = not yet known */
-    uint32_t pets, plays, flies, arrivals;
+    uint32_t pets, plays, flies, arrivals, farts;
     uint32_t longest_away_s;
 } mind_memories_t;
 

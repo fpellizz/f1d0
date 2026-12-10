@@ -169,6 +169,8 @@ static void start_scene(face_scene_t scene)
     ESP_LOGI(TAG, "scene=%s", face_scene_name(scene));
     if (scene == FACE_SCENE_FLY) {
         mind_event(MIND_EV_FLY, 0);
+    } else if (scene == FACE_SCENE_FART) {
+        mind_event(MIND_EV_FART, 0);
     }
 }
 
@@ -554,6 +556,9 @@ static void behaviour_loop(void)
                 face_scene_t sc = mind_pick_scene();
                 if (sc == FACE_SCENE_NONE && w.valid && w.temp_c < 5.0f && esp_random() % 4 == 0) {
                     sc = FACE_SCENE_SHIVER;             /* cold outside */
+                }
+                if (sc == FACE_SCENE_NONE && w.valid && w.temp_c > 27.0f && esp_random() % 4 == 0) {
+                    sc = FACE_SCENE_DRINK;              /* hot outside: something cool */
                 }
                 if (sc != FACE_SCENE_NONE) {
                     pending_scene = sc;

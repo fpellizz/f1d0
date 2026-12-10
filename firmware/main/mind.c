@@ -45,6 +45,7 @@ static const char *TAG = "mind";
 
 #define BLOB_KEY            "pet"
 #define DIARY_KEY           "diary"
+#define FARTS_KEY           "farts"
 
 typedef struct {            /* v1 (v0.2.0 - v0.3.0) */
     uint16_t version;
@@ -172,6 +173,7 @@ static void save(void)
     b.arrivals = s_mem.arrivals;
     b.longest_away_s = s_mem.longest_away_s;
     b.milestones = s_milestones_done;
+    const uint32_t farts = s_mem.farts;        /* own key: the pet blob format stays v2 */
     const bool save_diary = s_diary_dirty;
     if (save_diary) {
         d.head = (uint8_t)s_diary_head;
@@ -190,6 +192,9 @@ static void save(void)
         return;
     }
     esp_err_t err = nvs_set_blob(h, BLOB_KEY, &b, sizeof(b));
+    if (err == ESP_OK) {
+        err = nvs_set_u32(h, FARTS_KEY, farts);
+    }
     if (save_diary && err == ESP_OK) {
         err = nvs_set_blob(h, DIARY_KEY, &d, sizeof(d));
     }
@@ -227,6 +232,7 @@ esp_err_t mind_init(void)
                 s_mem.arrivals = b.arrivals;
                 s_mem.longest_away_s = b.longest_away_s;
                 s_milestones_done = b.milestones;
+                nvs_get_u32(h, FARTS_KEY, &s_mem.farts);   /* absent before v0.13.0: stays 0 */
                 loaded = true;
             } else if (len == sizeof(blob_v1_t) && ((blob_v1_t *)&b)->version == 1) {
                 const blob_v1_t *v1 = (const blob_v1_t *)&b;
@@ -422,6 +428,9 @@ void mind_event(mind_event_t ev, int32_t arg)
         s_st.fun = clampf(s_st.fun + FLY_FUN * tm(MIND_TRAIT_CURIOUS));
         s_mem.flies++;
         break;
+    case MIND_EV_FART:
+        s_mem.farts++;
+        break;
     default:
         break;
     }
@@ -438,6 +447,7 @@ void mind_event(mind_event_t ev, int32_t arg)
     case MIND_EV_NAP:     strlcpy(text, "Ero stanco: pisolino", sizeof(text)); break;
     case MIND_EV_ALONE:   strlcpy(text, "Non c'era nessuno: mi sono appisolato", sizeof(text)); break;
     case MIND_EV_FLY:     strlcpy(text, "Ho inseguito un moscerino", sizeof(text)); break;
+    case MIND_EV_FART:    strlcpy(text, "Ho fatto una puzzetta", sizeof(text)); break;
     case MIND_EV_WEATHER:
         snprintf(text, sizeof(text), "Il tempo e' cambiato: %s", weather_kind_label((weather_kind_t)arg));
         break;
@@ -521,8 +531,9 @@ face_scene_t mind_pick_scene(void)
     const int read = st.energy >= 30 ? (int)(10 * curious) : 0;
     const int fart = 2;                                 /* rare, on purpose */
     const int hiccup = 3;
+    const int drink = 4;
     const int none = (int)(90 / lively);
-    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + doze + sneeze + roll + read + fart + hiccup + none));
+    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + doze + sneeze + roll + read + fart + hiccup + drink + none));
     if ((r -= yawn) < 0) {
         return FACE_SCENE_YAWN;
     }
@@ -552,6 +563,9 @@ face_scene_t mind_pick_scene(void)
     }
     if ((r -= hiccup) < 0) {
         return FACE_SCENE_HICCUP;
+    }
+    if ((r -= drink) < 0) {
+        return FACE_SCENE_DRINK;
     }
     return FACE_SCENE_NONE;
 }

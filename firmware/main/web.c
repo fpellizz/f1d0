@@ -405,7 +405,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"wphone\":{\"set\":%s,\"near\":%s,\"ip\":\"%s\"},"
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
-             "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
+             "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"farts\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
              "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
@@ -418,7 +418,7 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -665,7 +665,7 @@ static esp_err_t diary_get(httpd_req_t *req)
     return httpd_resp_sendstr_chunk(req, NULL);
 }
 
-/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart|confetti|hiccup|shiver: scene */
+/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart|confetti|hiccup|shiver|drink: scene */
 static esp_err_t act_post(httpd_req_t *req)
 {
     ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad act request");
@@ -707,6 +707,8 @@ static esp_err_t act_post(httpd_req_t *req)
         app_play_scene(FACE_SCENE_HICCUP);
     } else if (strcmp(action, "shiver") == 0) {
         app_play_scene(FACE_SCENE_SHIVER);
+    } else if (strcmp(action, "drink") == 0) {
+        app_play_scene(FACE_SCENE_DRINK);
     } else {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
     }
