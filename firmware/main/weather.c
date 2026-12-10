@@ -6,6 +6,7 @@
 
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
+#include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -20,6 +21,11 @@ static const char *TAG = "weather";
 #define TASK_STACK      6144
 #define RESP_MAX        768     /* real response is ~400 bytes */
 #define HTTP_TIMEOUT_MS 10000
+/* A TLS session takes ~40 KB for a few seconds: start one only with room to spare,
+ * otherwise a burst of page requests at the same time can drain the heap. */
+#define HEAP_MIN_FREE   60000
+#define HEAP_MIN_BLOCK  24000
+#define HEAP_WAIT_MS    20000
 
 static TaskHandle_t s_task;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -159,6 +165,24 @@ static esp_err_t fetch_once(void)
     return err;
 }
 
+static bool heap_room(void)
+{
+    return heap_caps_get_free_size(MALLOC_CAP_8BIT) >= HEAP_MIN_FREE &&
+           heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >= HEAP_MIN_BLOCK;
+}
+
+/* Wait up to HEAP_WAIT_MS for the heap to recover (web requests finish quickly) */
+static bool wait_heap_room(void)
+{
+    for (int t = 0; t < HEAP_WAIT_MS; t += 500) {
+        if (heap_room()) {
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    return heap_room();
+}
+
 static void weather_task(void *arg)
 {
     TickType_t wait = portMAX_DELAY;    /* idle until a location is set */
@@ -174,6 +198,13 @@ static void weather_task(void *arg)
         }
         if (ota_busy()) {
             /* one TLS session at a time: the download needs a 16 KB buffer in one piece */
+            wait = pdMS_TO_TICKS(RETRY_MS);
+            continue;
+        }
+        if (!wait_heap_room()) {
+            ESP_LOGW(TAG, "low memory (free %u, block %u): retry later",
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT),
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
             wait = pdMS_TO_TICKS(RETRY_MS);
             continue;
         }
