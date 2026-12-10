@@ -28,3 +28,6 @@ esp_err_t ble_presence_start_pairing(uint32_t seconds);
 esp_err_t ble_presence_forget_all(void);         /* delete all bonds */
 void ble_presence_get(ble_presence_t *out);      /* thread-safe snapshot */
 void ble_presence_pause(bool pause);             /* stop scanning while the radio is needed elsewhere */
+
+/** Refresh the friends beacon (new announcement / name); burst = faster for a few seconds. */
+void ble_presence_beacon_update(bool burst);

@@ -23,6 +23,7 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "net.h"
+#include "friends.h"
 #include "phone_wifi.h"
 #include "mind.h"
 #include "button.h"
@@ -363,6 +364,53 @@ static esp_err_t networks_post(httpd_req_t *req)
     return send_ok(req);
 }
 
+/* Friends: other F1d0 boards around (BLE beacons); friends first */
+static esp_err_t friends_get(httpd_req_t *req)
+{
+    friend_info_t list[FRIENDS_MAX + NEARBY_MAX];
+    const int n = friends_list(list, FRIENDS_MAX + NEARBY_MAX);
+    size_t len = snprintf(s_json, sizeof(s_json), "{\"id\":\"%08lx\",\"max\":%d,\"list\":[",
+                          (unsigned long)friends_own_id(), FRIENDS_MAX);
+    for (int i = 0; i < n && len < sizeof(s_json); i++) {
+        char name[40];
+        json_str(name, sizeof(name), list[i].name);
+        len += snprintf(s_json + len, sizeof(s_json) - len,
+                        "%s{\"id\":\"%08lx\",\"name\":%s,\"friend\":%s,\"near\":%s,\"rssi\":%d,\"seen_s\":%ld}",
+                        i ? "," : "", (unsigned long)list[i].id, name, list[i].is_friend ? "true" : "false",
+                        list[i].near ? "true" : "false", list[i].rssi, (long)list[i].seen_s);
+    }
+    if (len < sizeof(s_json)) {
+        snprintf(s_json + len, sizeof(s_json) - len, "]}");
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+/* add=<id> introduces an F1d0 heard around, remove=<id> forgets a friend (ids in hex) */
+static esp_err_t friends_post(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad friends request");
+    char v[12];
+    const bool add = field("add", v, sizeof(v));
+    if (!add && !field("remove", v, sizeof(v))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "add o remove?");
+    }
+    char *end;
+    const uint32_t id = (uint32_t)strtoul(v, &end, 16);
+    if (!v[0] || *end || !id) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "id?");
+    }
+    const esp_err_t err = add ? friends_add(id) : friends_remove(id);
+    if (err == ESP_ERR_NOT_FOUND) {
+        return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, add ? "F1d0 non piu' nei paraggi" : "non e' un amico");
+    }
+    if (err == ESP_ERR_NO_MEM) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "troppi amici");
+    }
+    return send_ok(req);
+}
+
 static esp_err_t status_get(httpd_req_t *req)
 {
     settings_t cfg;
@@ -595,6 +643,7 @@ static esp_err_t config_post(httpd_req_t *req)
     }
     if (strcmp(c.name, old.name) != 0) {
         net_set_hostname(c.name);           /* <name>.local follows the pet name */
+        ble_presence_beacon_update(false);  /* friends see the new name */
     }
     const bool restart = strcmp(c.ssid, old.ssid) != 0 || strcmp(c.pass, old.pass) != 0;
     memset(c.pass, 0, sizeof(c.pass));
@@ -748,7 +797,7 @@ esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 6144;
-    cfg.max_uri_handlers = 18;
+    cfg.max_uri_handlers = 20;
     cfg.max_open_sockets = 4;
     cfg.lru_purge_enable = true;
 
@@ -769,6 +818,8 @@ esp_err_t web_start(void)
         {.uri = "/api/version", .method = HTTP_GET, .handler = version_get},
         {.uri = "/api/networks", .method = HTTP_GET, .handler = networks_get},
         {.uri = "/api/networks", .method = HTTP_POST, .handler = networks_post},
+        {.uri = "/api/friends", .method = HTTP_GET, .handler = friends_get},
+        {.uri = "/api/friends", .method = HTTP_POST, .handler = friends_post},
         {.uri = "/api/ota", .method = HTTP_GET, .handler = ota_get_h},
         {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_post},
         {.uri = "/manifest.json", .method = HTTP_GET, .handler = manifest_get},

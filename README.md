@@ -33,6 +33,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 - 📶 **Setup access point** with a captive DNS and on-screen **QR codes** (Wi-Fi join + web page).
 - 🔐 **Saved Wi-Fi networks**: passwords are encrypted at rest with AES-256-GCM. This protects against someone reading a dump of the flash; it does **not** protect against someone who physically holds the board, since the key lives on the same device.
 - 🐱 **Pick its animal** for the web app (kitten, puppy, chick, koala, monkey, bunny, panda, hamster, fox, bear cub, penguin, piglet); the face follows the mood.
+- 👯 **Friends**: two or more F1d0 in the same room find each other over Bluetooth. Introduce them from the web app (Settings → Friends) and they greet each other when they meet (the first time with hearts and a rainbow, and a diary entry), keep each other company, and catch each other's yawns, sneezes, toots, hiccups, drinks and confetti parties.
 - 🎨 **Pick its colour**: ten swatches or any custom colour (too dark ones are brightened); eyes, mouth, LED and the web app accent follow it.
 - 🌐 **Web app** with 4 tabs (Pet, Memories, Settings, Info), Italian / English (from the browser language, switchable in Settings), and an add-to-home-screen shortcut.
 - ⬆️ **Firmware updates from the web app**: upload a `.bin` (app-only or the full release image) or let F1d0 download the latest GitHub release itself. The new firmware is installed only after you press the BOOT button on the board within 30 s, and if it fails to start the previous one comes back (rollback). Settings, memories and saved networks are kept.
@@ -150,6 +151,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | GET | `/api/diary` | Diary entries |
 | GET | `/api/scan` | Wi-Fi scan |
 | GET / POST | `/api/networks` | List / manage saved Wi-Fi networks |
+| GET / POST | `/api/friends` | Other F1d0 nearby and friends / introduce (`add=<id>`) or forget (`remove=<id>`) |
 | GET / POST | `/api/ota` | Update status / upload an image (`application/octet-stream`) or download a release (`tag=vX.Y.Z`) |
 | POST | `/api/mood` | Force a mood |
 | POST | `/api/info` | Show the info screen |
@@ -190,6 +192,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 - [ ] Enable and validate the mmWave radar with the real sensor
 - [ ] Battery power with a level indicator ([design notes](docs/battery.md))
 - [ ] More scenes: a bubble, peeking at the button, a cuckoo when the phone arrives
+- [ ] Friends: play together, a ball passing from one screen to the other
 
 ## Notes and limitations
 

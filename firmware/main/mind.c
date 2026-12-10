@@ -461,6 +461,26 @@ void mind_event(mind_event_t ev, int32_t arg)
     }
 }
 
+/* a friend (another F1d0) came near: company and fun; the diary keeps first meetings
+ * and reunions after a long time */
+void mind_friend(const char *name, bool first, int32_t away_s)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_st.affection = clampf(s_st.affection + (first ? 15.0f : 6.0f) * tm(MIND_TRAIT_SOCIAL));
+    s_st.fun = clampf(s_st.fun + (first ? 15.0f : 8.0f));
+    s_dirty = true;
+    portEXIT_CRITICAL(&s_lock);
+    char text[48];
+    if (first) {
+        snprintf(text, sizeof(text), "Ho conosciuto %s", name);
+    } else if (away_s < 0 || away_s >= 3 * 3600) {
+        snprintf(text, sizeof(text), "Ho rivisto %s", name);
+    } else {
+        return;
+    }
+    diary_add(text);
+}
+
 /* ---- choices ---- */
 
 face_mood_t mind_pick_mood(const weather_t *w)

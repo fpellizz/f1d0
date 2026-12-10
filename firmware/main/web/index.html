@@ -201,6 +201,14 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 </section>
 
 <section>
+<h2 data-i18n="h_friends"></h2>
+<small data-i18n-h="n_friends"></small>
+<div id="frlist"></div>
+<div class="row"><button onclick="friends()" data-i18n="b_frscan"></button></div>
+<small id="frme"></small>
+</section>
+
+<section>
 <h2 data-i18n="h_phone"></h2>
 <small data-i18n-h="n_phone"></small>
 <h3>Bluetooth</h3>
@@ -293,7 +301,7 @@ h_night:'Notte',n_night:'Di notte dorme e non si fa svegliare dal telefono. Stes
 h_place:'Luogo e fuso',l_city:'Cerca città (usa internet del telefono)',p_city:'es. Padova',b_search:'Cerca',al_res:'Risultati',l_place:'Nome mostrato',
 l_lat:'Latitudine',l_lon:'Longitudine',l_tz:'Fuso orario',o_preset:'— preset —',tz_ce:'Europa centrale (Roma)',tz_uk:'Regno Unito',tz_ee:'Europa orientale',tz_use:'USA Est',tz_usw:'USA Ovest',
 l_posix:'Stringa POSIX TZ',b_saveplace:'Salva luogo e fuso',
-h_phone:'Telefono',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
+h_phone:'Telefono',h_friends:'Amici',n_friends:'Altri F1d0 nei paraggi, via Bluetooth. Presentali per farli diventare amici: quando sono nella stessa stanza si salutano e si contagiano sbadigli, starnuti, puzzette e feste. Per un\'amicizia completa presentali da <b>tutte e due</b> le pagine.',b_frscan:'Aggiorna',fr_none:'Nessun F1d0 nei paraggi: devono essere accesi e collegati al Wi-Fi.',fr_near:'qui vicino',fr_far:'lontano',fr_seen:'sentito {0} fa',fr_never:'non ancora sentito',fr_now:'sentito adesso',fr_new:'nuovo',b_intro:'Presenta',b_frforget:'Dimentica',t_fradd:'{0} è un nuovo amico!',t_frdel:'{0} dimenticato',e_frgone:'Quel F1d0 non è più nei paraggi',e_frmax:'Troppi amici (massimo 4)',fr_me:'Codice di questo F1d0: {0}',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
 n_pair:'Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un\'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l\'abbinamento.',
 b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni?',q_wphone:'Dimenticare il telefono Wi-Fi?',
 n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.',b_thisphone:'Questo è il mio telefono',
@@ -348,7 +356,7 @@ h_night:'Night',n_night:'At night it sleeps and the phone will not wake it up. S
 h_place:'Location and time zone',l_city:'Search city (uses the phone\'s internet)',p_city:'e.g. Rome',b_search:'Search',al_res:'Results',l_place:'Display name',
 l_lat:'Latitude',l_lon:'Longitude',l_tz:'Time zone',o_preset:'— preset —',tz_ce:'Central Europe (Rome)',tz_uk:'United Kingdom',tz_ee:'Eastern Europe',tz_use:'US East',tz_usw:'US West',
 l_posix:'POSIX TZ string',b_saveplace:'Save location and time zone',
-h_phone:'Phone',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
+h_phone:'Phone',h_friends:'Friends',n_friends:'Other F1d0 boards nearby, over Bluetooth. Introduce them to make friends: when they are in the same room they greet each other and catch each other\'s yawns, sneezes, toots and parties. For a full friendship introduce them from <b>both</b> pages.',b_frscan:'Refresh',fr_none:'No F1d0 nearby: they must be on and connected to the Wi-Fi.',fr_near:'nearby',fr_far:'away',fr_seen:'heard {0} ago',fr_never:'not heard yet',fr_now:'heard just now',fr_new:'new',b_intro:'Introduce',b_frforget:'Forget',t_fradd:'{0} is a new friend!',t_frdel:'{0} forgotten',e_frgone:'That F1d0 is no longer nearby',e_frmax:'Too many friends (max 4)',fr_me:'This F1d0\'s code: {0}',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
 n_pair:'Press «Pair», then within 2 minutes connect to <b>F1d0</b> from your phone with a BLE app (nRF Connect, LightBlue) and read the characteristic: the phone will ask to pair.',
 b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones?',q_wphone:'Forget the Wi-Fi phone?',
 n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, and press the button.',b_thisphone:'This is my phone',
@@ -426,7 +434,7 @@ function charText(tr){
 const STAGE={cucciolo:'st_pup',giovane:'st_young',adulto:'st_adult'};
 const stage=s=>STAGE[s]?t(STAGE[s]):s;
 // Firmware HTTP error texts -> keys
-const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone']];
+const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone'],[/non piu' nei paraggi/i,'e_frgone'],[/troppi amici/i,'e_frmax']];
 
 const MOODS={idle:'😐',happy:'😊',surprised:'😮',sleepy:'😴',angry:'😠',sad:'😢',wink:'😉',suspicious:'🤨',love:'😍'};
 const NEEDS=[['energy','var(--en)'],['affection','var(--af)'],['fun','var(--fu)']];
@@ -511,6 +519,18 @@ function renderNets(){
   });
   updPass();
 }
+const ago=x=>x<60?t('fr_now'):t('fr_seen',dur(x));
+function friends(){return once('friends',async()=>{const j=await (await fetch('/api/friends')).json();
+  const el=$('frlist');el.textContent='';$('frme').textContent=t('fr_me',j.id);
+  if(!j.list.length){const d=document.createElement('small');d.textContent=t('fr_none');el.appendChild(d)}
+  j.list.forEach(x=>{const r=document.createElement('div'),n=document.createElement('span');r.className='net';
+    const st=x.friend?(x.near?t('fr_near'):x.seen_s<0?t('fr_never'):t('fr_far')+' · '+ago(x.seen_s)):ago(x.seen_s)+' · '+x.rssi+' dBm';
+    n.textContent=(x.friend?'💜 ':'')+x.name+' ';const sm=document.createElement('small');sm.textContent='('+st+')';n.appendChild(sm);r.appendChild(n);
+    if(!x.friend){const e=document.createElement('em');e.textContent=t('fr_new');n.insertBefore(e,sm)}
+    const b=document.createElement('button');b.textContent=t(x.friend?'b_frforget':'b_intro');
+    b.onclick=async()=>{const k=x.friend?'remove':'add';const q={};q[k]=x.id;const ok=await post('/api/friends',enc(q));
+      if(ok){toast(t(x.friend?'t_frdel':'t_fradd',x.name));friends()}};
+    r.appendChild(b);el.appendChild(r)})})}
 function nets(){return once('nets',async()=>{netsData=await (await fetch('/api/networks')).json();renderNets()})}
 async function geo(){
   const q=$('city').value.trim();if(!q)return;
@@ -709,7 +729,7 @@ function show(x,wifi){
   if(location.hash!='#'+x)history.replaceState(null,'','#'+x);
   scrollTo(0,0);
   if(x=='memories'){diary();if(last)renderMem(last)}
-  if(x=='settings')nets();
+  if(x=='settings'){nets();friends()}
   if(x=='info'){version();if(!ota||ota.state!='installing')otaPoll()}
   if(wifi)$('wifisec').scrollIntoView();
 }
