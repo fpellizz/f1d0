@@ -6,6 +6,13 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
   <img src="docs/img/device-love.png" width="560" alt="F1d0 with heart eyes after being petted">
 </p>
 
+## Downloads
+
+| | |
+|---|---|
+| 🟣 **Firmware** | [latest release](https://github.com/fpellizz/f1d0/releases/latest): `f1d0-vX.Y.Z-esp32c6-8MB.bin` / `-4MB.bin` (see [Or flash a prebuilt image](#or-flash-a-prebuilt-image)) |
+| 📱 **Android app** | [**Download the Android app**](https://github.com/fpellizz/f1d0/releases/download/app-v0.1.0/f1d0-app-v0.1.0.apk) (v0.1.0, Android 12+, [release notes](https://github.com/fpellizz/f1d0/releases/tag/app-v0.1.0)). Once installed it updates itself from the releases tagged `app-vX.Y.Z` |
+
 ## On the device
 
 | Surprised | Idle | In love |
