@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "ble_app.h"
+#include "ble_presence.h"
 #include "mind.h"
 #include "net.h"
 #include "ota.h"
@@ -30,6 +32,9 @@ static lv_obj_t *s_qr_title, *s_qr_body, *s_qr_step;
 
 /* firmware update */
 static lv_obj_t *s_otapage, *s_ota_title, *s_ota_body, *s_ota_bar;
+
+/* pairing code */
+static lv_obj_t *s_codepage, *s_code_title, *s_code_digits, *s_code_body;
 
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color)
 {
@@ -129,6 +134,32 @@ void panel_create(lv_obj_t *parent)
     lv_obj_set_style_bg_color(s_ota_bar, lv_color_hex(0xB15CFF), LV_PART_INDICATOR);
     lv_obj_set_style_radius(s_ota_bar, 7, LV_PART_MAIN);
     lv_obj_set_style_radius(s_ota_bar, 7, LV_PART_INDICATOR);
+
+    /* ---- pairing code ---- */
+    s_codepage = page(s_root);
+    s_code_title = label(s_codepage, &lv_font_montserrat_20, 0xB15CFF);
+    lv_obj_set_pos(s_code_title, 12, 8);
+    s_code_digits = label(s_codepage, &lv_font_montserrat_48, 0xFFFFFF);
+    lv_obj_set_width(s_code_digits, 320);
+    lv_obj_set_style_text_align(s_code_digits, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_code_digits, 0, 42);
+    s_code_body = label(s_codepage, &lv_font_montserrat_14, 0xE0E0E0);
+    lv_obj_set_pos(s_code_body, 12, 108);
+    lv_obj_set_width(s_code_body, 296);
+    lv_label_set_long_mode(s_code_body, LV_LABEL_LONG_WRAP);
+}
+
+static void show_code(void)
+{
+    ble_presence_t b;
+    ble_presence_get(&b);
+    char text[16];
+    const unsigned long c = b.code >= 0 ? (unsigned long)b.code % 1000000 : 0;
+    snprintf(text, sizeof(text), "%03lu %03lu", c / 1000, c % 1000);
+    lv_label_set_text(s_code_title, tr("Abbinamento Bluetooth", "Bluetooth pairing"));
+    lv_label_set_text(s_code_digits, text);
+    lv_label_set_text(s_code_body, tr("Il telefono mostra lo stesso numero? Premi il tasto per confermare.",
+                                      "Does the phone show the same number? Press the button to confirm."));
 }
 
 /* texts are ASCII only: the fonts have no accents */
@@ -232,12 +263,28 @@ static void show_qr(panel_t panel)
     const char *name = cfg.name[0] ? cfg.name : "F1d0";
     char data[128], text[160];
 
+    const int steps = net.ap_on ? 3 : 2;
+    if (panel == PANEL_QR_APP) {
+        if (!ble_app_qr(data, sizeof(data))) {
+            data[0] = '\0';
+        }
+        snprintf(text, sizeof(text), tr("%d di %d", "%d of %d"), steps, steps);
+        lv_label_set_text(s_qr_step, text);
+        snprintf(text, sizeof(text), tr("App di %s", "%s app"), name);
+        lv_label_set_text(s_qr_title, text);
+        lv_label_set_text(s_qr_body, tr("Inquadra con l'app F1d0, poi conferma il codice col tasto.",
+                                        "Scan with the F1d0 app, then confirm the code with the button."));
+        lv_qrcode_update(s_qr, data, strlen(data));
+        memset(data, 0, sizeof(data));
+        return;
+    }
     if (panel == PANEL_QR_WIFI) {
         char ssid[40], pass[32];
         wifi_escape(ssid, sizeof(ssid), net.ap_ssid);
         wifi_escape(pass, sizeof(pass), net.ap_pass);
         snprintf(data, sizeof(data), "WIFI:T:WPA;S:%s;P:%s;;", ssid, pass);
-        lv_label_set_text(s_qr_step, tr("1 di 2", "1 of 2"));
+        snprintf(text, sizeof(text), tr("1 di %d", "1 of %d"), steps);
+        lv_label_set_text(s_qr_step, text);
         lv_label_set_text(s_qr_title, tr("Wi-Fi di F1d0", "F1d0 Wi-Fi"));
         snprintf(text, sizeof(text), tr("Inquadra con la fotocamera per collegarti.\nRete: %s\nPassword: %s",
                                            "Scan with the camera to connect.\nNetwork: %s\nPassword: %s"),
@@ -246,7 +293,8 @@ static void show_qr(panel_t panel)
         const bool setup = net.ap_on && net.state != NET_CONNECTED;
         const char *host = setup || !net.ip[0] ? "192.168.4.1" : net.ip;
         snprintf(data, sizeof(data), "http://%s/", host);
-        lv_label_set_text(s_qr_step, net.ap_on ? tr("2 di 2", "2 of 2") : "");
+        snprintf(text, sizeof(text), tr("%d di %d", "%d of %d"), net.ap_on ? 2 : 1, steps);
+        lv_label_set_text(s_qr_step, text);
         snprintf(text, sizeof(text), tr("Pagina di %s", "%s page"), name);
         lv_label_set_text(s_qr_title, text);
         if (setup) {
@@ -276,12 +324,16 @@ void panel_show(panel_t panel)
     lv_obj_add_flag(s_stats, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_qrpage, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(s_otapage, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_codepage, LV_OBJ_FLAG_HIDDEN);
     if (panel == PANEL_STATS) {
         lv_obj_remove_flag(s_stats, LV_OBJ_FLAG_HIDDEN);
         panel_refresh();
     } else if (panel == PANEL_OTA) {
         lv_obj_remove_flag(s_otapage, LV_OBJ_FLAG_HIDDEN);
         refresh_ota();
+    } else if (panel == PANEL_PAIR_CODE) {
+        lv_obj_remove_flag(s_codepage, LV_OBJ_FLAG_HIDDEN);
+        show_code();
     } else {
         lv_obj_remove_flag(s_qrpage, LV_OBJ_FLAG_HIDDEN);
         show_qr(panel);
@@ -299,5 +351,6 @@ void panel_set_color(uint32_t rgb)
     lv_obj_set_style_text_color(s_name, c, 0);
     lv_obj_set_style_text_color(s_qr_title, c, 0);
     lv_obj_set_style_text_color(s_ota_title, c, 0);
+    lv_obj_set_style_text_color(s_code_title, c, 0);
     lv_obj_set_style_bg_color(s_ota_bar, c, LV_PART_INDICATOR);
 }

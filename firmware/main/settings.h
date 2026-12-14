@@ -12,6 +12,7 @@ typedef struct {
     char place[32];         /* label only, shown on the info screen */
     char name[24];          /* the pet's name (ASCII: the display fonts have no accents) */
     char animal[12];        /* the pet's animal on the web page: "cat", "dog", ... */
+    uint8_t sex;            /* 0 = not set (Italian texts then use the masculine), 1 = male, 2 = female */
     uint8_t lang;           /* display language: 0 = Italian, 1 = English (ASCII only: no accents in the fonts) */
     uint32_t color;         /* the pet's colour (eyes, mouth, LED, page accent), 0xRRGGBB */
     bool has_location;

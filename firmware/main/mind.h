@@ -107,6 +107,10 @@ void mind_personality_text_lang(char *out, size_t size, bool en);
 const char *mind_stage_name_en(mind_stage_t stage);
 const char *mind_stage_name(mind_stage_t stage);
 
+/** Add a free-text line to the diary (Italian, ASCII, max 47 chars). Any task. */
+void mind_diary_note(const char *text);
+/** Changes whenever a diary line is added (lets a client know when to re-read the diary). */
+uint16_t mind_diary_seq(void);
 /** Copy the diary, newest first; returns the number of entries. */
 int mind_diary(mind_diary_entry_t *out, int max);
 

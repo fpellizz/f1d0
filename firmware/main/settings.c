@@ -99,6 +99,9 @@ esp_err_t settings_init(void)
         if (animal[0]) {
             strcpy(c.animal, animal);
         }
+        if (nvs_get_u8(h, "sex", &u8) == ESP_OK && u8 <= 2) {
+            c.sex = u8;
+        }
         if (nvs_get_u8(h, "lang", &u8) == ESP_OK && u8 <= 1) {
             c.lang = u8;
         }
@@ -187,6 +190,7 @@ esp_err_t settings_set(const settings_t *in)
     err |= nvs_set_str(h, "name", in->name);
     err |= nvs_set_str(h, "animal", in->animal);
     err |= nvs_set_u8(h, "lang", in->lang);
+    err |= nvs_set_u8(h, "sex", in->sex);
     err |= nvs_set_str(h, "ntf_tok", in->notify_token);
     err |= nvs_set_u32(h, "color", in->color);
     err |= nvs_set_u8(h, "has_loc", in->has_location);
