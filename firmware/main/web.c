@@ -23,10 +23,12 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "net.h"
+#include "ball.h"
 #include "friends.h"
 #include "netwatch.h"
 #include "phone_wifi.h"
 #include "mind.h"
+#include "notify.h"
 #include "button.h"
 #include "settings.h"
 #include "weather.h"
@@ -321,7 +323,7 @@ static esp_err_t version_get(httpd_req_t *req)
 
     snprintf(s_json, sizeof(s_json),
              "{\"version\":\"%s\",\"project\":\"%s\",\"idf\":\"%s\",\"built\":\"%s %s\","
-             "\"chip\":\"%s\",\"rev\":\"v%d.%d\",\"flash_mb\":%lu,"
+             "\"chip\":\"%s\",\"rev\":\"v%d.%d\",\"flash_mb\":%lu,\"img\":\"" CONFIG_ESPTOOLPY_FLASHSIZE "\","
              "\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"reset\":\"%s\","
              "\"heap\":%u,\"heap_min\":%u,\"uptime_s\":%lld,\"rssi\":%d,\"ip\":\"%s\",\"ssid\":%s,\"rejoins\":%lu}",
              app->version, app->project_name, app->idf_ver, app->date, app->time,
@@ -388,9 +390,10 @@ static esp_err_t friends_get(httpd_req_t *req)
         char name[40];
         json_str(name, sizeof(name), list[i].name);
         len += snprintf(s_json + len, sizeof(s_json) - len,
-                        "%s{\"id\":\"%08lx\",\"name\":%s,\"friend\":%s,\"near\":%s,\"rssi\":%d,\"seen_s\":%ld}",
+                        "%s{\"id\":\"%08lx\",\"name\":%s,\"friend\":%s,\"near\":%s,\"rssi\":%d,\"seen_s\":%ld,\"side\":\"%s\"}",
                         i ? "," : "", (unsigned long)list[i].id, name, list[i].is_friend ? "true" : "false",
-                        list[i].near ? "true" : "false", list[i].rssi, (long)list[i].seen_s);
+                        list[i].near ? "true" : "false", list[i].rssi, (long)list[i].seen_s,
+                        list[i].side == FRIEND_SIDE_LEFT ? "l" : list[i].side == FRIEND_SIDE_RIGHT ? "r" : "");
     }
     if (len < sizeof(s_json)) {
         snprintf(s_json + len, sizeof(s_json) - len, "]}");
@@ -400,16 +403,42 @@ static esp_err_t friends_get(httpd_req_t *req)
     return httpd_resp_sendstr(req, s_json);
 }
 
-/* add=<id> introduces an F1d0 heard around, remove=<id> forgets a friend (ids in hex) */
+/* add=<id> introduces an F1d0 heard around, remove=<id> forgets a friend, side=<id>:l|r tells
+ * where a friend sits (left/right of the screen), ball=<id> throws it the ball (ids in hex) */
 static esp_err_t friends_post(httpd_req_t *req)
 {
     ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad friends request");
     char v[12];
+    char *end;
+    if (field("ball", v, sizeof(v))) {
+        const uint32_t id = (uint32_t)strtoul(v, &end, 16);
+        if (!v[0] || *end || !id) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "id?");
+        }
+        app_status_t app;
+        app_get_status(&app);
+        if (app.asleep) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "dorme");
+        }
+        if (ball_request(id) != ESP_OK) {
+            return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "amico non qui vicino");
+        }
+        return send_ok(req);
+    }
+    if (field("side", v, sizeof(v))) {
+        const uint32_t id = (uint32_t)strtoul(v, &end, 16);
+        if (!id || end[0] != ':' || (end[1] != 'l' && end[1] != 'r') || end[2]) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "side?");
+        }
+        if (friends_set_side(id, end[1] == 'l' ? FRIEND_SIDE_LEFT : FRIEND_SIDE_RIGHT) != ESP_OK) {
+            return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "non e' un amico");
+        }
+        return send_ok(req);
+    }
     const bool add = field("add", v, sizeof(v));
     if (!add && !field("remove", v, sizeof(v))) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "add o remove?");
     }
-    char *end;
     const uint32_t id = (uint32_t)strtoul(v, &end, 16);
     if (!v[0] || *end || !id) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "id?");
@@ -467,7 +496,7 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
              "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"farts\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
-             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"color\":\"%06lx\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"lang\":\"%s\",\"color\":\"%06lx\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
@@ -479,7 +508,7 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, (unsigned long)cfg.color, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, cfg.lang ? "en" : "it", (unsigned long)cfg.color, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -572,6 +601,13 @@ static esp_err_t config_post(httpd_req_t *req)
             return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "animal?");
         }
         strlcpy(c.animal, v, sizeof(c.animal));
+    }
+    if (field("lang", v, sizeof(v))) {
+        /* display language (the page keeps its own copy in localStorage) */
+        if (strcmp(v, "it") != 0 && strcmp(v, "en") != 0) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "lang?");
+        }
+        c.lang = v[0] == 'e';
     }
     if (field("color", v, sizeof(v))) {
         /* "rrggbb"; too dark colours are brightened: the face must stand out on black */
@@ -746,7 +782,7 @@ static esp_err_t diary_get(httpd_req_t *req)
     return httpd_resp_sendstr_chunk(req, NULL);
 }
 
-/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart|confetti|hiccup|shiver|drink: scene */
+/* action=pet|play|stats|qr: same as a short / double press / 5 s / 10 s hold; yawn|stretch|look|fly|doze|dizzy|sneeze|roll|read|fart|confetti|hiccup|shiver|drink|cuckoo|bubble|peek: scene */
 static esp_err_t act_post(httpd_req_t *req)
 {
     ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad act request");
@@ -792,8 +828,86 @@ static esp_err_t act_post(httpd_req_t *req)
         app_play_scene(FACE_SCENE_SHIVER);
     } else if (strcmp(action, "drink") == 0) {
         app_play_scene(FACE_SCENE_DRINK);
+    } else if (strcmp(action, "cuckoo") == 0) {
+        app_play_scene(FACE_SCENE_CUCKOO);
+    } else if (strcmp(action, "bubble") == 0) {
+        app_play_scene(FACE_SCENE_BUBBLE);
+    } else if (strcmp(action, "peek") == 0) {
+        app_play_scene(FACE_SCENE_PEEK);
     } else {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
+    }
+    return send_ok(req);
+}
+
+/*
+ * Phone notifications. POST /api/notify (form body, header "X-F1d0: 1"):
+ *   type=mail|message|call|call_end   from=<sender> app=<app name>   [token=<shared token>]
+ *   type=token_new | token_clear      generate / remove the shared token
+ * When a token is set every call must carry it. It keeps casual or accidental callers out; it is
+ * plain HTTP on the LAN like the rest of the page, so it is not protection against an attacker
+ * who can sniff the network. GET /api/notify returns the token (for the page) and the counters.
+ */
+static bool token_ok(const settings_t *cfg)
+{
+    if (!cfg->notify_token[0]) {
+        return true;
+    }
+    char tok[24];
+    return field("token", tok, sizeof(tok)) && strcmp(tok, cfg->notify_token) == 0;
+}
+
+static esp_err_t notify_get_h(httpd_req_t *req)
+{
+    settings_t cfg;
+    settings_get(&cfg);
+    uint32_t mails, msgs, calls;
+    notify_counts(&mails, &msgs, &calls);
+    snprintf(s_json, sizeof(s_json), "{\"token\":\"%s\",\"mail\":%lu,\"message\":%lu,\"call\":%lu,\"ringing\":%s}",
+             cfg.notify_token, (unsigned long)mails, (unsigned long)msgs, (unsigned long)calls,
+             notify_call_active() ? "true" : "false");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+static esp_err_t notify_post_h(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad notify request");
+    settings_t cfg;
+    settings_get(&cfg);
+    if (!token_ok(&cfg)) {
+        return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "bad token");
+    }
+    char type[12], from[64] = "", app[32] = "";
+    if (!field("type", type, sizeof(type))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "type?");
+    }
+    if (strcmp(type, "token_new") == 0 || strcmp(type, "token_clear") == 0) {
+        if (type[6] == 'n') {
+            notify_new_token(cfg.notify_token, sizeof(cfg.notify_token));
+        } else {
+            cfg.notify_token[0] = '\0';
+        }
+        if (settings_set(&cfg) != ESP_OK) {
+            return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "save failed");
+        }
+        return send_ok(req);
+    }
+    field("from", from, sizeof(from));
+    field("app", app, sizeof(app));
+    notify_type_t ty = NOTIFY_NONE;
+    if (strcmp(type, "mail") == 0) {
+        ty = NOTIFY_MAIL;
+    } else if (strcmp(type, "message") == 0) {
+        ty = NOTIFY_MESSAGE;
+    } else if (strcmp(type, "call") == 0) {
+        ty = NOTIFY_CALL;
+    } else if (strcmp(type, "call_end") == 0) {
+        ty = NOTIFY_CALL_END;
+    }
+    if (!notify_post(ty, from, app)) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown type");
     }
     return send_ok(req);
 }
@@ -812,7 +926,7 @@ esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 6144;
-    cfg.max_uri_handlers = 20;
+    cfg.max_uri_handlers = 24;
     cfg.max_open_sockets = 4;
     cfg.lru_purge_enable = true;
 
@@ -835,6 +949,8 @@ esp_err_t web_start(void)
         {.uri = "/api/networks", .method = HTTP_POST, .handler = networks_post},
         {.uri = "/api/friends", .method = HTTP_GET, .handler = friends_get},
         {.uri = "/api/friends", .method = HTTP_POST, .handler = friends_post},
+        {.uri = "/api/notify", .method = HTTP_GET, .handler = notify_get_h},
+        {.uri = "/api/notify", .method = HTTP_POST, .handler = notify_post_h},
         {.uri = "/api/ota", .method = HTTP_GET, .handler = ota_get_h},
         {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_post},
         {.uri = "/manifest.json", .method = HTTP_GET, .handler = manifest_get},

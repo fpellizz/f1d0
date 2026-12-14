@@ -32,6 +32,9 @@ void weather_set_location(float lat, float lon);
 void weather_get(weather_t *out);
 /** Short Italian label for the display, e.g. "sereno", "nuvoloso", "?". */
 const char *weather_kind_label(weather_kind_t kind);
+
+/** Display label in the language chosen in the settings (the diary and the web page keep the Italian one). */
+const char *weather_kind_display(weather_kind_t kind);
 /** Display colour of a weather kind, 0xRRGGBB (info screen text, LED). */
 uint32_t weather_kind_color(weather_kind_t kind);
 /** Mark the network as up and fetch now. Call it only after Wi-Fi got an IP:

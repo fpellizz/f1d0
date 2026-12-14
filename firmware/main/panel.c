@@ -13,7 +13,7 @@
 #define TEXT_W      (320 - TEXT_X - 6)
 
 static const uint32_t NEED_COLOR[3] = {0xFFD54F, 0xFF6FA8, 0x4FC3F7};
-static const char *const NEED_NAME[3] = {"Energia", "Affetto", "Divertim."};
+static const char *const NEED_NAME[2][3] = {{"Energia", "Affetto", "Divertim."}, {"Energy", "Affection", "Fun"}};
 
 static lv_obj_t *s_root;
 static panel_t s_shown = PANEL_NONE;
@@ -21,7 +21,7 @@ static panel_t s_shown = PANEL_NONE;
 /* stats card */
 static lv_obj_t *s_stats;
 static lv_obj_t *s_name, *s_sub, *s_char, *s_counts;
-static lv_obj_t *s_bar[3], *s_val[3];
+static lv_obj_t *s_bar[3], *s_val[3], *s_need[3];
 
 /* QR page */
 static lv_obj_t *s_qrpage;
@@ -71,7 +71,7 @@ void panel_create(lv_obj_t *parent)
     for (int i = 0; i < 3; i++) {
         const int32_t y = 80 + i * 22;
         lv_obj_t *n = label(s_stats, &lv_font_montserrat_14, 0x9E9E9E);
-        lv_label_set_text(n, NEED_NAME[i]);
+        s_need[i] = n;
         lv_obj_set_pos(n, 12, y);
         s_bar[i] = lv_bar_create(s_stats);
         lv_obj_set_size(s_bar[i], 170, 10);
@@ -139,20 +139,22 @@ static void refresh_ota(void)
     char text[96];
     const bool bar = st.state == OTA_RECEIVING || st.state == OTA_DOWNLOADING;
     if (st.state == OTA_CONFIRM) {
-        snprintf(text, sizeof(text), "Installo %s?", st.version);
+        snprintf(text, sizeof(text), "%s %s?", tr("Installo", "Install"), st.version);
         lv_label_set_text(s_ota_title, text);
-        snprintf(text, sizeof(text), "Tieni premuto il tasto 1 s per aggiornare, premilo e basta per annullare. (%lu s)",
+        snprintf(text, sizeof(text), tr("Tieni premuto il tasto 1 s per aggiornare, premilo e basta per annullare. (%lu s)",
+                           "Hold the button for 1 s to update, just press it to cancel. (%lu s)"),
                  (unsigned long)((st.confirm_left_ms + 999) / 1000));
     } else if (st.state == OTA_INSTALLING) {
-        lv_label_set_text(s_ota_title, "Aggiornamento");
-        snprintf(text, sizeof(text), "Installo %s e mi riavvio...", st.version);
+        lv_label_set_text(s_ota_title, tr("Aggiornamento", "Update"));
+        snprintf(text, sizeof(text), tr("Installo %s e mi riavvio...", "Installing %s and restarting..."), st.version);
     } else {
-        lv_label_set_text(s_ota_title, "Aggiornamento");
-        const char *what = st.state == OTA_DOWNLOADING ? "Scarico da GitHub" : "Ricevo il firmware";
+        lv_label_set_text(s_ota_title, tr("Aggiornamento", "Update"));
+        const char *what = st.state == OTA_DOWNLOADING ? tr("Scarico da GitHub", "Downloading from GitHub")
+                                                       : tr("Ricevo il firmware", "Receiving firmware");
         if (st.progress >= 0) {
-            snprintf(text, sizeof(text), "%s... %d%%\nNon spegnermi.", what, st.progress);
+            snprintf(text, sizeof(text), tr("%s... %d%%\nNon spegnermi.", "%s... %d%%\nDo not switch me off."), what, st.progress);
         } else {
-            snprintf(text, sizeof(text), "%s...\nNon spegnermi.", what);
+            snprintf(text, sizeof(text), tr("%s...\nNon spegnermi.", "%s...\nDo not switch me off."), what);
         }
     }
     lv_label_set_text(s_ota_body, text);
@@ -181,17 +183,21 @@ void panel_refresh(void)
     mind_get_memories(&mem);
     char text[96];
 
+    const char *stage = cfg.lang ? mind_stage_name_en(st.stage) : mind_stage_name(st.stage);
+    for (int i = 0; i < 3; i++) {
+        lv_label_set_text(s_need[i], NEED_NAME[cfg.lang][i]);
+    }
     lv_label_set_text(s_name, cfg.name[0] ? cfg.name : "F1d0");
     if (mem.born) {
-        snprintf(text, sizeof(text), "%s, %lu %s", mind_stage_name(st.stage), (unsigned long)st.age_days,
-                 st.age_days == 1 ? "giorno" : "giorni");
+        snprintf(text, sizeof(text), "%s, %lu %s", stage, (unsigned long)st.age_days,
+                 st.age_days == 1 ? tr("giorno", "day") : tr("giorni", "days"));
     } else {
-        snprintf(text, sizeof(text), "%s, appena nato", mind_stage_name(st.stage));
+        snprintf(text, sizeof(text), tr("%s, appena nato", "%s, just born"), stage);
     }
     lv_label_set_text(s_sub, text);
     char ch[64];
-    mind_personality_text(ch, sizeof(ch));
-    snprintf(text, sizeof(text), "Carattere: %s", ch);
+    mind_personality_text_lang(ch, sizeof(ch), cfg.lang);
+    snprintf(text, sizeof(text), "%s: %s", tr("Carattere", "Character"), ch);
     lv_label_set_text(s_char, text);
     const float need[3] = {st.energy, st.affection, st.fun};
     for (int i = 0; i < 3; i++) {
@@ -199,7 +205,7 @@ void panel_refresh(void)
         snprintf(text, sizeof(text), "%d", (int)(need[i] + 0.5f));
         lv_label_set_text(s_val[i], text);
     }
-    snprintf(text, sizeof(text), "Carezze %lu   Giochi %lu   Puzzette %lu", (unsigned long)mem.pets,
+    snprintf(text, sizeof(text), tr("Carezze %lu   Giochi %lu   Puzzette %lu", "Pets %lu   Games %lu   Farts %lu"), (unsigned long)mem.pets,
              (unsigned long)mem.plays, (unsigned long)mem.farts);
     lv_label_set_text(s_counts, text);
 }
@@ -231,23 +237,26 @@ static void show_qr(panel_t panel)
         wifi_escape(ssid, sizeof(ssid), net.ap_ssid);
         wifi_escape(pass, sizeof(pass), net.ap_pass);
         snprintf(data, sizeof(data), "WIFI:T:WPA;S:%s;P:%s;;", ssid, pass);
-        lv_label_set_text(s_qr_step, "1 di 2");
-        lv_label_set_text(s_qr_title, "Wi-Fi di F1d0");
-        snprintf(text, sizeof(text), "Inquadra con la fotocamera per collegarti.\nRete: %s\nPassword: %s",
+        lv_label_set_text(s_qr_step, tr("1 di 2", "1 of 2"));
+        lv_label_set_text(s_qr_title, tr("Wi-Fi di F1d0", "F1d0 Wi-Fi"));
+        snprintf(text, sizeof(text), tr("Inquadra con la fotocamera per collegarti.\nRete: %s\nPassword: %s",
+                                           "Scan with the camera to connect.\nNetwork: %s\nPassword: %s"),
                  net.ap_ssid, net.ap_pass);
     } else {
         const bool setup = net.ap_on && net.state != NET_CONNECTED;
         const char *host = setup || !net.ip[0] ? "192.168.4.1" : net.ip;
         snprintf(data, sizeof(data), "http://%s/", host);
-        lv_label_set_text(s_qr_step, net.ap_on ? "2 di 2" : "");
-        snprintf(text, sizeof(text), "Pagina di %s", name);
+        lv_label_set_text(s_qr_step, net.ap_on ? tr("2 di 2", "2 of 2") : "");
+        snprintf(text, sizeof(text), tr("Pagina di %s", "%s page"), name);
         lv_label_set_text(s_qr_title, text);
         if (setup) {
             /* the setup AP has no internet: Android keeps mobile data as default route */
-            snprintf(text, sizeof(text), "Collegato al Wi-Fi di F1d0? Inquadra.\n%s\nNon carica? Spegni i dati mobili.",
+            snprintf(text, sizeof(text), tr("Collegato al Wi-Fi di F1d0? Inquadra.\n%s\nNon carica? Spegni i dati mobili.",
+                                           "On the F1d0 Wi-Fi? Scan.\n%s\nNot loading? Turn off mobile data."),
                      host);
         } else {
-            snprintf(text, sizeof(text), "Inquadra per aprire la pagina (stessa rete Wi-Fi).\n%s", host);
+            snprintf(text, sizeof(text), tr("Inquadra per aprire la pagina (stessa rete Wi-Fi).\n%s",
+                                           "Scan to open the page (same Wi-Fi network).\n%s"), host);
         }
     }
     lv_label_set_text(s_qr_body, text);

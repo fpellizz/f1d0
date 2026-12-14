@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "esp_err.h"
+#include "esp_wifi_types.h"
 
 typedef enum {
     NET_CONNECTING = 0,     /* station configured, not (yet) connected */
@@ -33,12 +34,19 @@ typedef struct {
 int net_scan(net_ap_t *out, int max);
 
 /** Start Wi-Fi (station and/or setup AP), SNTP and mDNS "<pet name>.local". Needs settings_init(). */
+/* Wi-Fi power save while connected. Modem sleep (the IDF default) lost the link on some routers:
+ * the board kept its IP but nothing came through any more. The boards run on USB: keep the
+ * radio awake (to revisit for battery power). */
+#define NET_WIFI_PS WIFI_PS_NONE
+
 esp_err_t net_start(void (*on_connected)(void));
 
 void net_get(net_status_t *out);
 
 /** Short Italian description of a station disconnect reason. */
 const char *net_reason_text(uint8_t reason);
+/** English version of net_reason_text() (display only). */
+const char *net_reason_text_en(uint8_t reason);
 
 /** Re-apply the timezone from the settings. */
 void net_apply_tz(void);

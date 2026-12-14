@@ -1,4 +1,5 @@
 #include "ota.h"
+#include "net.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -23,7 +24,8 @@
 static const char *TAG = "ota";
 
 #define OTA_GITHUB_REPO "fpellizz/f1d0"
-#define OTA_GITHUB_URL  "https://github.com/" OTA_GITHUB_REPO "/releases/download/%s/f1d0-%s-esp32c6-8MB.bin"
+/* the asset name carries the flash size this firmware was built for ("8MB" / "4MB") */
+#define OTA_GITHUB_URL  "https://github.com/" OTA_GITHUB_REPO "/releases/download/%s/f1d0-%s-esp32c6-" CONFIG_ESPTOOLPY_FLASHSIZE ".bin"
 /* image header + first segment header, then the app description */
 #define DESC_OFFSET     (sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t))
 #define HEAD_LEN        (DESC_OFFSET + sizeof(esp_app_desc_t))
@@ -58,7 +60,7 @@ static void radio_awake(bool on)
     if (on == s_awake) {
         return;
     }
-    const esp_err_t err = esp_wifi_set_ps(on ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM);
+    const esp_err_t err = esp_wifi_set_ps(on ? WIFI_PS_NONE : NET_WIFI_PS);
     s_awake = on && err == ESP_OK;
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "power save %s: %s", on ? "off" : "on", esp_err_to_name(err));

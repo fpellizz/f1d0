@@ -13,9 +13,12 @@ static lv_obj_t *s_date;
 static lv_obj_t *s_weather;
 static lv_obj_t *s_net;
 
-static const char *const DAYS[] = {"dom", "lun", "mar", "mer", "gio", "ven", "sab"};
-static const char *const MONTHS[] = {"gen", "feb", "mar", "apr", "mag", "giu",
-                                     "lug", "ago", "set", "ott", "nov", "dic"};
+static const char *const DAYS[2][7] = {{"dom", "lun", "mar", "mer", "gio", "ven", "sab"},
+                                        {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}};
+static const char *const MONTHS[2][12] = {{"gen", "feb", "mar", "apr", "mag", "giu",
+                                           "lug", "ago", "set", "ott", "nov", "dic"},
+                                          {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}};
 
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, uint32_t color)
 {
@@ -80,27 +83,30 @@ void info_update(void)
         struct tm t;
         localtime_r(&now, &t);
         lv_label_set_text_fmt(s_time, "%02d:%02d", t.tm_hour, t.tm_min);
-        lv_label_set_text_fmt(s_date, "%s %d %s", DAYS[t.tm_wday], t.tm_mday, MONTHS[t.tm_mon]);
+        lv_label_set_text_fmt(s_date, "%s %d %s", DAYS[cfg.lang][t.tm_wday], t.tm_mday,
+                              MONTHS[cfg.lang][t.tm_mon]);
     } else {
         lv_label_set_text(s_time, "--:--");
-        lv_label_set_text(s_date, "ora non sincronizzata");
+        lv_label_set_text(s_date, tr("ora non sincronizzata", "time not synced"));
     }
 
     if (w.valid) {
         /* libc snprintf: LVGL's builtin printf has no float support */
         char line[80];
-        snprintf(line, sizeof(line), "%.0f\xC2\xB0" "C  %s%s%s", (double)w.temp_c, weather_kind_label(w.kind),
+        snprintf(line, sizeof(line), "%.0f\xC2\xB0" "C  %s%s%s", (double)w.temp_c, weather_kind_display(w.kind),
                  cfg.place[0] ? "  -  " : "", cfg.place);
         lv_label_set_text(s_weather, line);
         lv_obj_set_style_text_color(s_weather, lv_color_hex(weather_kind_color(w.kind)), 0);
     } else {
-        lv_label_set_text(s_weather, cfg.has_location ? "meteo in arrivo..." : "luogo non impostato");
+        lv_label_set_text(s_weather, cfg.has_location ? tr("meteo in arrivo...", "weather coming...")
+                                                      : tr("luogo non impostato", "location not set"));
         lv_obj_set_style_text_color(s_weather, lv_color_hex(0x9E9E9E), 0);
     }
 
     if (net.ap_on) {
         if (net.last_reason) {
-            lv_label_set_text_fmt(s_net, "%s: %s\nWi-Fi %s  pw %s", cfg.ssid, net_reason_text(net.last_reason),
+            lv_label_set_text_fmt(s_net, "%s: %s\nWi-Fi %s  pw %s", cfg.ssid,
+                                  cfg.lang ? net_reason_text_en(net.last_reason) : net_reason_text(net.last_reason),
                                   net.ap_ssid, net.ap_pass);
         } else {
             lv_label_set_text_fmt(s_net, "Wi-Fi %s  pw %s\nhttp://192.168.4.1", net.ap_ssid, net.ap_pass);
@@ -110,7 +116,7 @@ void info_update(void)
         lv_label_set_text_fmt(s_net, "%s.local  -  %s", net.host, net.ip);
         lv_obj_set_style_text_color(s_net, lv_color_hex(0x757575), 0);
     } else {
-        lv_label_set_text_fmt(s_net, "Wi-Fi: connessione a %s...", cfg.ssid);
+        lv_label_set_text_fmt(s_net, tr("Wi-Fi: connessione a %s...", "Wi-Fi: connecting to %s..."), cfg.ssid);
         lv_obj_set_style_text_color(s_net, lv_color_hex(0x757575), 0);
     }
 }

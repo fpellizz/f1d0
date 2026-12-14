@@ -18,6 +18,12 @@ static const char *NS = "f1d0";
 
 static settings_t s_cfg;
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
+static volatile uint8_t s_lang;
+
+bool lang_is_en(void)
+{
+    return s_lang == 1;
+}
 
 static void load_str(nvs_handle_t h, const char *key, char *dst, size_t size)
 {
@@ -93,6 +99,9 @@ esp_err_t settings_init(void)
         if (animal[0]) {
             strcpy(c.animal, animal);
         }
+        if (nvs_get_u8(h, "lang", &u8) == ESP_OK && u8 <= 1) {
+            c.lang = u8;
+        }
         uint32_t u32;
         if (nvs_get_u32(h, "color", &u32) == ESP_OK && u32 <= 0xFFFFFF) {
             c.color = u32;
@@ -120,6 +129,7 @@ esp_err_t settings_init(void)
         if (nvs_get_u8(h, "led_night", &u8) == ESP_OK) {
             c.led_night = u8 != 0;
         }
+        load_str(h, "ntf_tok", c.notify_token, sizeof(c.notify_token));
         size_t mac_len = sizeof(c.phone_mac);
         if (nvs_get_u8(h, "has_phone", &u8) == ESP_OK && u8 &&
             nvs_get_u32(h, "ph_ip", &c.phone_ip) == ESP_OK &&
@@ -147,6 +157,7 @@ esp_err_t settings_init(void)
 
     portENTER_CRITICAL(&s_lock);
     s_cfg = c;
+    s_lang = c.lang;
     portEXIT_CRITICAL(&s_lock);
     ESP_LOGI(TAG, "wifi=%s location=%s tz=%s", c.ssid[0] ? "configured" : "not set",
              c.has_location ? "set" : "not set", c.tz);
@@ -175,6 +186,8 @@ esp_err_t settings_set(const settings_t *in)
     err |= nvs_set_str(h, "place", in->place);
     err |= nvs_set_str(h, "name", in->name);
     err |= nvs_set_str(h, "animal", in->animal);
+    err |= nvs_set_u8(h, "lang", in->lang);
+    err |= nvs_set_str(h, "ntf_tok", in->notify_token);
     err |= nvs_set_u32(h, "color", in->color);
     err |= nvs_set_u8(h, "has_loc", in->has_location);
     err |= save_float(h, "lat", in->lat);
@@ -196,6 +209,7 @@ esp_err_t settings_set(const settings_t *in)
 
     portENTER_CRITICAL(&s_lock);
     s_cfg = *in;
+    s_lang = in->lang;
     portEXIT_CRITICAL(&s_lock);
     ESP_LOGI(TAG, "saved");
     return ESP_OK;

@@ -6,6 +6,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net.h"
+#include "nvs.h"
 #include "ota.h"
 #include "ping/ping_sock.h"
 
@@ -18,6 +19,31 @@ static const char *TAG = "netwatch";
 static TaskHandle_t s_task;
 static volatile bool s_restart;
 static volatile uint32_t s_rejoins;
+
+/* "this router answers pings" is remembered across restarts: a link that is dead right after
+ * boot is then caught too (before, the check armed only after a first answer) */
+#define NVS_ARMED "nw_armed"
+
+static bool load_armed(void)
+{
+    nvs_handle_t h;
+    uint8_t v = 0;
+    if (nvs_open("f1d0", NVS_READONLY, &h) == ESP_OK) {
+        nvs_get_u8(h, NVS_ARMED, &v);
+        nvs_close(h);
+    }
+    return v != 0;
+}
+
+static void save_armed(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("f1d0", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u8(h, NVS_ARMED, 1);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
 
 static void on_end(esp_ping_handle_t h, void *arg)
 {
@@ -58,7 +84,10 @@ static bool router_answers(void)
 static void watch_task(void *arg)
 {
     (void)arg;
-    bool armed = false;         /* the router has answered at least once */
+    bool armed = load_armed();  /* the router has answered at least once (now or before a restart) */
+    if (armed) {
+        ESP_LOGI(TAG, "health check armed (router answered before)");
+    }
     int fails = 0;
     bool rejoined = false;      /* a rejoin was tried and the router has not answered since */
     for (;;) {
@@ -72,6 +101,7 @@ static void watch_task(void *arg)
         if (router_answers()) {
             if (!armed) {
                 ESP_LOGI(TAG, "router answers: health check armed");
+                save_armed();
             } else if (fails) {
                 ESP_LOGI(TAG, "router answers again after %d failed check(s)", fails);
             }

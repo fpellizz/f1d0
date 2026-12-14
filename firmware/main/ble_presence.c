@@ -46,7 +46,7 @@ static const char *TAG = "ble";
  * after an announcement, so a friend scanning 10 % of the time hears it quickly */
 #define BEACON_ITVL         1600
 #define BEACON_ITVL_BURST   160
-#define BURST_MS            4000
+#define BURST_MS            8000        /* fast beacons after an announcement or a message (= MSG_MS) */
 
 typedef struct {
     ble_addr_t id_addr;             /* identity address (public / static random) */
