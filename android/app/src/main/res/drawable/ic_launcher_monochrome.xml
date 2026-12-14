@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/app/art/app-icon-monochrome.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="54" android:translateY="54">
+        <group android:scaleX="0.3" android:scaleY="0.3">
+            <group android:translateX="-128" android:translateY="-132">
+                <path
+                    android:pathData="M52,118 Q44,62 60,46 Q76,40 112,74Z"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="10"
+                    android:strokeLineJoin="round"
+                    android:strokeLineCap="round"/>
+                <path
+                    android:pathData="M204,118 Q212,62 196,46 Q180,40 144,74Z"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="10"
+                    android:strokeLineJoin="round"
+                    android:strokeLineCap="round"/>
+                <path
+                    android:pathData="M128,64 C194,64 226,104 226,148 C226,196 186,222 128,222 C70,222 30,196 30,148 C30,104 62,64 128,64Z"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="10"
+                    android:strokeLineJoin="round"
+                    android:strokeLineCap="round"/>
+                <path
+                    android:pathData="M83,146 A14,18 0 1,0 111,146 A14,18 0 1,0 83,146 Z"
+                    android:fillColor="#000000"/>
+                <path
+                    android:pathData="M145,146 A14,18 0 1,0 173,146 A14,18 0 1,0 145,146 Z"
+                    android:fillColor="#000000"/>
+                <path
+                    android:pathData="M121,166 Q128,162 135,166 Q132,172 128,173 Q124,172 121,166Z"
+                    android:fillColor="#000000"/>
+                <path
+                    android:pathData="M128,104 C124,96 112,98 114,108 C116,114 128,120 128,120 C128,120 140,114 142,108 C144,98 132,96 128,104Z"
+                    android:fillColor="#000000"/>
+                <path
+                    android:pathData="M114,180 Q121,189 128,180 Q135,189 142,180"
+                    android:strokeColor="#000000"
+                    android:strokeWidth="8"
+                    android:strokeLineJoin="round"
+                    android:strokeLineCap="round"/>
+            </group>
+        </group>
+    </group>
+</vector>

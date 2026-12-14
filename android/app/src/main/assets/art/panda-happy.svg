@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 panda (happy)</title>
+  <defs>
+    <linearGradient id="pandaLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE8E6"/>
+    </linearGradient>
+    <linearGradient id="pandaDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#66566A"/><stop offset="1" stop-color="#55465A"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="128" cy="239" rx="80" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="body">
+      <ellipse cx="128" cy="194" rx="60" ry="42" fill="url(#pandaLight)"/>
+      <ellipse cx="98" cy="229" rx="22" ry="12" fill="url(#pandaDark)"/>
+      <ellipse cx="158" cy="229" rx="22" ry="12" fill="url(#pandaDark)"/>
+    </g>
+    <g id="ears" fill="url(#pandaDark)">
+      <circle cx="62" cy="54" r="24"/>
+      <circle cx="194" cy="54" r="24"/>
+    </g>
+    <ellipse id="head" cx="128" cy="112" rx="88" ry="74" fill="url(#pandaLight)"/>
+    <g id="paws" fill="url(#pandaDark)">
+      <ellipse cx="104" cy="204" rx="15" ry="17"/>
+      <ellipse cx="152" cy="204" rx="15" ry="17"/>
+    </g>
+  </g>
+  <g id="patches" fill="#5A4A5E">
+    <ellipse cx="94" cy="118" rx="24" ry="29" transform="rotate(28 94 118)"/>
+    <ellipse cx="162" cy="118" rx="24" ry="29" transform="rotate(-28 162 118)"/>
+  </g>
+  <g id="eyes"><path d="M84,121 Q97,101 110,121" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/><path d="M146,121 Q159,101 172,121" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".75">
+    <ellipse cx="70" cy="146" rx="12" ry="7"/>
+    <ellipse cx="186" cy="146" rx="12" ry="7"/>
+  </g>
+  <path id="nose" d="M120,133 Q128,129 136,133 Q133,140 128,141 Q123,140 120,133Z" fill="#4A3B47" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M115,145 Q128,146 141,145 Q140,163 128,163 Q116,163 115,145Z" fill="#E86A7E" stroke="#4A3B47" stroke-width="4" stroke-linejoin="round"/><path d="M121,158 Q128,153 135,158 Q128,163 121,158Z" fill="#FFA7B5"/>
+  <g id="sparkles"><path d="M22,71 Q24.86,81.14 35,84 Q24.86,86.86 22,97 Q19.14,86.86 9,84 Q19.14,81.14 22,71Z" fill="#FFD95A" stroke="#4A3B47" stroke-width="2.5" stroke-linejoin="round"/><path d="M234,98 Q236.2,105.8 244,108 Q236.2,110.2 234,118 Q231.8,110.2 224,108 Q231.8,105.8 234,98Z" fill="#FFD95A" stroke="#4A3B47" stroke-width="2.5" stroke-linejoin="round"/><path d="M230,13 Q231.98,20.02 239,22 Q231.98,23.98 230,31 Q228.02,23.98 221,22 Q228.02,20.02 230,13Z" fill="#FFF1A8" stroke="#4A3B47" stroke-width="2.5" stroke-linejoin="round"/></g>
+</svg>

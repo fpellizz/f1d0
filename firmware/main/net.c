@@ -18,6 +18,8 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "esp_app_desc.h"
+#include "friends.h"
 #include "mdns.h"
 #include "settings.h"
 #include "wifi_vault.h"
@@ -409,6 +411,17 @@ esp_err_t net_start(void (*on_connected)(void))
         mdns_hostname_set(s_st.host);
         mdns_instance_name_set("F1d0 desktop buddy");
         mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
+        /* the companion app finds the boards by this service: pet id, name, firmware */
+        char id[9];
+        snprintf(id, sizeof(id), "%08lx", (unsigned long)friends_own_id());
+        mdns_txt_item_t txt[] = {
+            {"id", id},
+            {"name", cfg.name},
+            {"v", esp_app_get_description()->version},
+        };
+        if (mdns_service_add(NULL, "_f1d0", "_tcp", 80, txt, sizeof(txt) / sizeof(txt[0])) != ESP_OK) {
+            ESP_LOGW(TAG, "mdns _f1d0 service failed");
+        }
     } else {
         ESP_LOGW(TAG, "mdns init failed");
     }
@@ -501,6 +514,7 @@ void net_set_hostname(const char *pet_name)
     const bool same = strcmp(host, s_st.host) == 0;
     strlcpy(s_st.host, host, sizeof(s_st.host));
     portEXIT_CRITICAL(&s_lock);
+    mdns_service_txt_item_set("_f1d0", "_tcp", "name", pet_name);   /* fails harmlessly before mdns_init() */
     if (same) {
         return;
     }

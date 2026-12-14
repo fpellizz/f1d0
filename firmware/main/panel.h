@@ -13,6 +13,8 @@ typedef enum {
     PANEL_QR_WIFI,          /* join the setup access point */
     PANEL_QR_WEB,           /* open the web page */
     PANEL_OTA,              /* firmware update: progress, then "press the button" */
+    PANEL_QR_APP,           /* pair the companion app (f1d0://p?... with a one-time secret) */
+    PANEL_PAIR_CODE,        /* BLE Numeric Comparison: 6 digits, the button confirms */
 } panel_t;
 
 void panel_create(lv_obj_t *parent);    /* created hidden, above everything else */

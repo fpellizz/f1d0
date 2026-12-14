@@ -15,6 +15,7 @@ typedef struct {
     uint32_t first_ms;              /* first post of the burst */
     char from[NOTIFY_FROM_LEN];     /* the latest sender */
     char app[NOTIFY_APP_LEN];
+    face_note_app_t app_kind;
 } slot_t;
 
 static slot_t s_slot[NOTIFY_CALL + 1];          /* indexed by type: MAIL, MESSAGE, CALL */
@@ -53,14 +54,70 @@ static void clean(char *dst, size_t size, const char *src)
     dst[n] = '\0';
 }
 
+/* known apps: any of the keys found in the app field (package or label, case-insensitive);
+ * first match wins, so the longer / more specific keys come first */
+static const struct {
+    const char *key;
+    face_note_app_t kind;
+    bool at_end;            /* the key must end the string */
+} s_app_keys[] = {
+    {"whatsapp", FACE_NOTE_WHATSAPP, false},
+    {"telegram", FACE_NOTE_TELEGRAM, false},   /* also org.telegram.messenger: before "messenger" */
+    {"challegram", FACE_NOTE_TELEGRAM, false},
+    {"instagram", FACE_NOTE_INSTAGRAM, false},
+    {"facebook.orca", FACE_NOTE_MESSENGER, false},
+    {"messenger", FACE_NOTE_MESSENGER, false},
+    {"facebook", FACE_NOTE_FACEBOOK, false},
+    {"katana", FACE_NOTE_FACEBOOK, false},
+    {"signal", FACE_NOTE_SIGNAL, false},
+    {"securesms", FACE_NOTE_SIGNAL, false},
+    {"gmail", FACE_NOTE_GMAIL, false},
+    {"android.gm", FACE_NOTE_GMAIL, true},  /* com.google.android.gm, not ...gms */
+    {"outlook", FACE_NOTE_OUTLOOK, false},
+    {"messaging", FACE_NOTE_SMS, false},
+    {"messages", FACE_NOTE_SMS, false},
+    {"messaggi", FACE_NOTE_SMS, false},
+    {"sms", FACE_NOTE_SMS, false},
+};
+static const char *const s_app_names[FACE_NOTE_COUNT] = {
+    [FACE_NOTE_GMAIL] = "Gmail",         [FACE_NOTE_OUTLOOK] = "Outlook",     [FACE_NOTE_SMS] = "Messages",
+    [FACE_NOTE_WHATSAPP] = "WhatsApp",   [FACE_NOTE_TELEGRAM] = "Telegram",   [FACE_NOTE_INSTAGRAM] = "Instagram",
+    [FACE_NOTE_MESSENGER] = "Messenger", [FACE_NOTE_FACEBOOK] = "Facebook",   [FACE_NOTE_SIGNAL] = "Signal",
+};
+
+face_note_app_t notify_app_kind(const char *app, const char **name)
+{
+    char low[48];
+    size_t n = 0;
+    for (; app && app[n] && n + 1 < sizeof(low); n++) {
+        const char c = app[n];
+        low[n] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
+    }
+    low[n] = '\0';
+    face_note_app_t kind = FACE_NOTE_GENERIC;
+    for (size_t i = 0; n && i < sizeof(s_app_keys) / sizeof(s_app_keys[0]); i++) {
+        const char *p = strstr(low, s_app_keys[i].key);
+        if (p && (!s_app_keys[i].at_end || p[strlen(s_app_keys[i].key)] == '\0')) {
+            kind = s_app_keys[i].kind;
+            break;
+        }
+    }
+    if (name) {
+        *name = s_app_names[kind];
+    }
+    return kind;
+}
+
 bool notify_post(notify_type_t type, const char *from, const char *app)
 {
     if (type < NOTIFY_MAIL || type > NOTIFY_CALL_END) {
         return false;
     }
     char f[NOTIFY_FROM_LEN], a[NOTIFY_APP_LEN];
+    const char *known;
+    const face_note_app_t kind = notify_app_kind(app, &known);
     clean(f, sizeof(f), from);
-    clean(a, sizeof(a), app);
+    clean(a, sizeof(a), known ? known : app);
     const uint32_t now = now_ms();
     portENTER_CRITICAL(&s_lock);
     if (type == NOTIFY_CALL_END) {
@@ -79,6 +136,7 @@ bool notify_post(notify_type_t type, const char *from, const char *app)
         }
         strcpy(sl->from, f);
         strcpy(sl->app, a);
+        sl->app_kind = kind;
         s_total[type]++;
         if (type == NOTIFY_CALL) {
             s_call_ringing = true;
@@ -106,6 +164,7 @@ bool notify_take(notify_event_t *out, bool busy)
         out->count = 1;                 /* repeated rings are the same call */
         strcpy(out->from, sl->from);
         strcpy(out->app, sl->app);
+        out->app_kind = sl->app_kind;
         sl->pending = false;
         got = true;
     } else if (!busy) {
@@ -121,6 +180,7 @@ bool notify_take(notify_event_t *out, bool busy)
             out->count = sl->count;
             strcpy(out->from, sl->from);
             strcpy(out->app, sl->app);
+            out->app_kind = sl->app_kind;
             sl->pending = false;
             s_last_play_ms[ty] = now;
             s_played_once[ty] = true;

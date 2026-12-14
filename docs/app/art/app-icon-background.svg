@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>F1d0 app icon (adaptive background)</title>
+  <defs>
+    <linearGradient id="iconBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFE9D2"/><stop offset="1" stop-color="#FFCDB8"/>
+    </linearGradient>
+  </defs>
+  <rect id="tile" width="108" height="108" fill="url(#iconBg)"/>
+  <g id="sparkles" fill="#FFFFFF" opacity=".8">
+    <path d="M28,32 L29.6,36 L33.6,37.6 L29.6,39.2 L28,43.2 L26.4,39.2 L22.4,37.6 L26.4,36Z"/>
+    <path d="M80,26 L81.2,28.8 L84,30 L81.2,31.2 L80,34 L78.8,31.2 L76,30 L78.8,28.8Z"/>
+  </g>
+</svg>

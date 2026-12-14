@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "app.h"
+#include "ble_app.h"
 #include "ble_presence.h"
 #include "esp_app_desc.h"
 #include "esp_check.h"
@@ -143,8 +144,23 @@ static void restart_task(void *arg)
  * a page reload fires several at once and together they could drain the heap. */
 #define WEATHER_WAIT_MS 6000
 
+/* The companion app sends its token (received over BLE) as "X-F1d0-App: <32 hex>" on every
+ * request. A valid token marks the request as the app's (it also satisfies the notification
+ * token); a wrong one is refused, never silently ignored. Without the header the request is the
+ * web page's, as before: the token identifies the app, it does not lock the page out. */
+static bool s_app_req;      /* current request carries a valid app token (httpd task only) */
+
 static esp_err_t gated(httpd_req_t *req)
 {
+    char tok[40];
+    s_app_req = false;
+    if (httpd_req_get_hdr_value_str(req, "X-F1d0-App", tok, sizeof(tok)) == ESP_OK) {
+        s_app_req = ble_app_token_ok(tok);
+        memset(tok, 0, sizeof(tok));
+        if (!s_app_req) {
+            return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "bad app token");
+        }
+    }
     for (int t = 0; t < WEATHER_WAIT_MS && weather_busy(); t += 50) {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
@@ -496,7 +512,8 @@ static esp_err_t status_get(httpd_req_t *req)
              "\"pet\":{\"energy\":%.0f,\"affection\":%.0f,\"fun\":%.0f,\"age_d\":%lu,\"napping\":%s,"
              "\"stage\":\"%s\",\"character\":\"%s\",\"traits\":[%u,%u,%u,%u],"
              "\"born\":%lld,\"pets\":%lu,\"plays\":%lu,\"flies\":%lu,\"farts\":%lu,\"arrivals\":%lu,\"longest_away_s\":%lu},"
-             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"lang\":\"%s\",\"color\":\"%06lx\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
+             "\"app\":{\"n\":%d,\"qr\":%s},"
+             "\"cfg\":{\"name\":%s,\"animal\":\"%s\",\"sex\":\"%s\",\"lang\":\"%s\",\"color\":\"%06lx\",\"ssid\":%s,\"tz\":%s,\"place\":%s,\"has_loc\":%s,\"lat\":%.4f,\"lon\":%.4f,"
              "\"bright\":%u,\"night_from\":%u,\"night_to\":%u,\"info_auto\":%s,\"led_on\":%s,\"led_night\":%s},"
              "\"heap\":%u,\"uptime_s\":%lld}",
              face_mood_name(app.mood), app.asleep ? "true" : "false", app.manual ? "true" : "false", time_s,
@@ -508,7 +525,8 @@ static esp_err_t status_get(httpd_req_t *req)
              wp.near ? "true" : "false", wp.ip, pet.energy, pet.affection, pet.fun, (unsigned long)pet.age_days,
              pet.napping ? "true" : "false", mind_stage_name(pet.stage), traits, pet.trait[0], pet.trait[1],
              pet.trait[2], pet.trait[3], (long long)mem.born, (unsigned long)mem.pets, (unsigned long)mem.plays,
-             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, name, cfg.animal, cfg.lang ? "en" : "it", (unsigned long)cfg.color, ssid, tz, place,
+             (unsigned long)mem.flies, (unsigned long)mem.farts, (unsigned long)mem.arrivals, (unsigned long)mem.longest_away_s, ble_app_count(),
+             ble_app_secret_active() ? "true" : "false", name, cfg.animal, cfg.sex == 1 ? "m" : cfg.sex == 2 ? "f" : "", cfg.lang ? "en" : "it", (unsigned long)cfg.color, ssid, tz, place,
              cfg.has_location ? "true" : "false", cfg.lat, cfg.lon, cfg.brightness, cfg.night_from,
              cfg.night_to, cfg.info_auto ? "true" : "false",
              cfg.led_on ? "true" : "false", cfg.led_night ? "true" : "false", (unsigned)heap_caps_get_free_size(MALLOC_CAP_DEFAULT), now_us / 1000000);
@@ -601,6 +619,13 @@ static esp_err_t config_post(httpd_req_t *req)
             return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "animal?");
         }
         strlcpy(c.animal, v, sizeof(c.animal));
+    }
+    if (field("sex", v, sizeof(v))) {
+        /* m | f; empty = not set (the Italian texts then use the masculine) */
+        if (v[0] && strcmp(v, "m") != 0 && strcmp(v, "f") != 0) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "sex?");
+        }
+        c.sex = v[0] == 'm' ? 1 : v[0] == 'f' ? 2 : 0;
     }
     if (field("lang", v, sizeof(v))) {
         /* display language (the page keeps its own copy in localStorage) */
@@ -842,7 +867,8 @@ static esp_err_t act_post(httpd_req_t *req)
 
 /*
  * Phone notifications. POST /api/notify (form body, header "X-F1d0: 1"):
- *   type=mail|message|call|call_end   from=<sender> app=<app name>   [token=<shared token>]
+ *   type=mail|message|call|call_end   from=<sender> app=<app name or package>   [token=<shared token>]
+ *   (a known app, e.g. WhatsApp / com.whatsapp, turns the eyes into its icon: notify_app_kind())
  *   type=token_new | token_clear      generate / remove the shared token
  * When a token is set every call must carry it. It keeps casual or accidental callers out; it is
  * plain HTTP on the LAN like the rest of the page, so it is not protection against an attacker
@@ -850,7 +876,7 @@ static esp_err_t act_post(httpd_req_t *req)
  */
 static bool token_ok(const settings_t *cfg)
 {
-    if (!cfg->notify_token[0]) {
+    if (!cfg->notify_token[0] || s_app_req) {     /* a paired app's token is good too */
         return true;
     }
     char tok[24];
@@ -879,7 +905,7 @@ static esp_err_t notify_post_h(httpd_req_t *req)
     if (!token_ok(&cfg)) {
         return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "bad token");
     }
-    char type[12], from[64] = "", app[32] = "";
+    char type[12], from[64] = "", app[48] = "";     /* app: a package name or a label */
     if (!field("type", type, sizeof(type))) {
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "type?");
     }
@@ -910,6 +936,56 @@ static esp_err_t notify_post_h(httpd_req_t *req)
         return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown type");
     }
     return send_ok(req);
+}
+
+/* Companion apps: GET lists them (label, date; never the token), POST action=pair shows the
+ * pairing QR code on the display (the secret never leaves the screen), action=remove&i=<n>
+ * forgets an app and its Bluetooth bond. */
+static esp_err_t app_get_h(httpd_req_t *req)
+{
+    ble_app_info_t list[BLE_APP_MAX];
+    const int n = ble_app_list(list, BLE_APP_MAX);
+    size_t len = snprintf(s_json, sizeof(s_json), "{\"ble\":%s,\"qr\":%s,\"max\":%d,\"apps\":[",
+                          ble_presence_ready() ? "true" : "false", ble_app_secret_active() ? "true" : "false",
+                          BLE_APP_MAX);
+    for (int i = 0; i < n; i++) {
+        char label[40];
+        json_str(label, sizeof(label), list[i].label);
+        len += snprintf(s_json + len, sizeof(s_json) - len, "%s{\"i\":%d,\"label\":%s,\"created\":%lu}", i ? "," : "",
+                        i, label, (unsigned long)list[i].created);
+    }
+    snprintf(s_json + len, sizeof(s_json) - len, "]}");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_sendstr(req, s_json);
+}
+
+static esp_err_t app_post_h(httpd_req_t *req)
+{
+    ESP_RETURN_ON_FALSE(read_post(req) == ESP_OK, ESP_OK, TAG, "bad app request");
+    char action[12], v[8];
+    if (!field("action", action, sizeof(action))) {
+        return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "action?");
+    }
+    if (strcmp(action, "pair") == 0) {
+        if (!ble_presence_ready()) {
+            return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Bluetooth non attivo");
+        }
+        app_show_pair_qr();
+        return send_ok(req);
+    }
+    if (strcmp(action, "remove") == 0) {
+        char *end = v;
+        long i = field("i", v, sizeof(v)) ? strtol(v, &end, 10) : -1;
+        if (end == v || *end) {
+            i = -1;
+        }
+        if (i < 0 || ble_app_remove((int)i) == ESP_ERR_NOT_FOUND) {
+            return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "app non trovata");
+        }
+        return send_ok(req);
+    }
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "unknown action");
 }
 
 /* Any unknown URL (captive-portal probes such as /generate_204, /hotspot-detect.html) -> setup page */
@@ -953,6 +1029,8 @@ esp_err_t web_start(void)
         {.uri = "/api/notify", .method = HTTP_POST, .handler = notify_post_h},
         {.uri = "/api/ota", .method = HTTP_GET, .handler = ota_get_h},
         {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_post},
+        {.uri = "/api/app", .method = HTTP_GET, .handler = app_get_h},
+        {.uri = "/api/app", .method = HTTP_POST, .handler = app_post_h},
         {.uri = "/manifest.json", .method = HTTP_GET, .handler = manifest_get},
         {.uri = "/icon.svg", .method = HTTP_GET, .handler = icon_get},
     };

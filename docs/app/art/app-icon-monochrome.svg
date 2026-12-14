@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>F1d0 app icon (monochrome)</title>
+  <defs>
+    <clipPath id="outsideHead"><path clip-rule="evenodd" d="M-20,-20 H276 V276 H-20Z M128,64 C194,64 226,104 226,148 C226,196 186,222 128,222 C70,222 30,196 30,148 C30,104 62,64 128,64Z"/></clipPath>
+  </defs>
+  <g transform="translate(54 54) scale(.3) translate(-128 -132)" fill="none" stroke="#000000" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <g clip-path="url(#outsideHead)">
+      <path d="M52,118 Q44,62 60,46 Q76,40 112,74Z"/>
+      <path d="M204,118 Q212,62 196,46 Q180,40 144,74Z"/>
+    </g>
+    <path d="M128,64 C194,64 226,104 226,148 C226,196 186,222 128,222 C70,222 30,196 30,148 C30,104 62,64 128,64Z"/>
+    <g fill="#000000" stroke="none">
+      <ellipse cx="97" cy="146" rx="14" ry="18"/>
+      <ellipse cx="159" cy="146" rx="14" ry="18"/>
+      <path d="M121,166 Q128,162 135,166 Q132,172 128,173 Q124,172 121,166Z"/>
+      <path d="M128,104 C124,96 112,98 114,108 C116,114 128,120 128,120 C128,120 140,114 142,108 C144,98 132,96 128,104Z"/>
+    </g>
+    <path d="M114,180 Q121,189 128,180 Q135,189 142,180" stroke-width="8"/>
+  </g>
+</svg>

@@ -160,6 +160,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <h2 data-i18n="h_pet"></h2>
 <label for="pname" data-i18n="l_name"></label>
 <div class="row"><input id="pname" maxlength="23" autocomplete="off"><button style="flex:0 0 110px" class="pri" data-i18n="b_save" onclick="save({name:$('pname').value})"></button></div>
+<label for="psex" data-i18n="l_sex"></label>
+<select id="psex" onchange="save({sex:this.value})"><option value="" data-i18n="o_sex_u"></option><option value="m" data-i18n="o_sex_m"></option><option value="f" data-i18n="o_sex_f"></option></select>
 <h3 data-i18n="h_animal"></h3>
 <div class="an" id="animals"></div>
 <h3 data-i18n="h_color"></h3>
@@ -216,6 +218,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <h2 data-i18n="h_notif"></h2>
 <small data-i18n-h="n_notif"></small>
 <h3 data-i18n="h_nt_test"></h3>
+<select id="ntapp" data-i18n-aria="al_ntapp" style="margin-bottom:8px"><option value="F1d0" data-i18n="o_ntapp"></option><option>Gmail</option><option>Outlook</option><option>Messages</option><option>WhatsApp</option><option>Telegram</option><option>Instagram</option><option>Messenger</option><option>Facebook</option><option>Signal</option></select>
 <div class="g2">
 <button onclick="ntfTest('mail')" data-i18n="b_nt_mail"></button><button onclick="ntfTest('message')" data-i18n="b_nt_msg"></button>
 <button onclick="ntfTest('call')" data-i18n="b_nt_call"></button><button onclick="ntfTest('call_end')" data-i18n="b_nt_end"></button>
@@ -235,6 +238,10 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <div class="kv" id="blest"></div>
 <p><small data-i18n-h="n_pair"></small></p>
 <div class="row"><button class="pri" data-i18n="b_pair" onclick="ble('pair')"></button><button data-i18n="b_forget" onclick="if(confirm(t('q_phones')))ble('forget')"></button></div>
+<h3 data-i18n="h_app"></h3>
+<p><small data-i18n-h="n_app"></small></p>
+<div id="applist"></div>
+<div class="row"><button class="pri" data-i18n="b_app" onclick="appPair()"></button></div>
 <h3>Wi-Fi</h3>
 <div class="kv" id="wpst"></div>
 <p><small data-i18n-h="n_wphone"></small></p>
@@ -322,9 +329,11 @@ h_night:'Notte',n_night:'Di notte dorme e non si fa svegliare dal telefono. Stes
 h_place:'Luogo e fuso',l_city:'Cerca città (usa internet del telefono)',p_city:'es. Padova',b_search:'Cerca',al_res:'Risultati',l_place:'Nome mostrato',
 l_lat:'Latitudine',l_lon:'Longitudine',l_tz:'Fuso orario',o_preset:'— preset —',tz_ce:'Europa centrale (Roma)',tz_uk:'Regno Unito',tz_ee:'Europa orientale',tz_use:'USA Est',tz_usw:'USA Ovest',
 l_posix:'Stringa POSIX TZ',b_saveplace:'Salva luogo e fuso',
-h_notif:'Notifiche dal telefono',n_notif:'F1d0 può mostrare mail, messaggi e chiamate: gli arriva una richiesta HTTP da un\'app di automazione sul telefono (Tasker, MacroDroid, Home Assistant…). Di notte, se dorme, lampeggia solo il LED. Un tasto silenzia la notifica.',h_nt_test:'Prova',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Messaggio',b_nt_call:'📞 Chiamata',b_nt_end:'📵 Fine chiamata',nt_count:'Ricevute dall\'accensione: {0} mail, {1} messaggi, {2} chiamate',h_nt_api:'Richiesta per l\'app',n_nt_api:'POST con l\'intestazione <code>X-F1d0: 1</code>; campi <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code>. Con un token impostato serve anche il campo <code>token</code> (tiene fuori chiamate casuali, non è una protezione vera: è HTTP in chiaro).',l_token:'Token',tok_none:'nessuno (basta l\'intestazione)',b_tok_new:'Nuovo token',b_tok_clear:'Togli il token',q_tok:'Togliere il token? Le app non ne avranno più bisogno.',t_toknew:'Nuovo token: aggiorna le app',t_tokdel:'Token tolto',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Messaggio!',x_nt_call:'📞 Squilla!',x_nt_call_end:'📵 Chiamata finita',h_phone:'Telefono',h_friends:'Amici',n_friends:'Altri F1d0 nei paraggi, via Bluetooth. Presentali per farli diventare amici: quando sono nella stessa stanza si salutano e si contagiano sbadigli, starnuti, puzzette e feste; giocano insieme e si passano la palla (indica a ognuno da che lato dello schermo sta l\'amico). Per un\'amicizia completa presentali da <b>tutte e due</b> le pagine.',b_frscan:'Aggiorna',fr_none:'Nessun F1d0 nei paraggi: devono essere accesi e collegati al Wi-Fi.',fr_near:'qui vicino',fr_far:'lontano',fr_seen:'sentito {0} fa',fr_never:'non ancora sentito',fr_now:'sentito adesso',fr_new:'nuovo',b_intro:'Presenta',b_frforget:'Dimentica',t_fradd:'{0} è un nuovo amico!',t_frdel:'{0} dimenticato',e_frgone:'Quel F1d0 non è più nei paraggi',e_frmax:'Troppi amici (massimo 4)',fr_left:'⬅️ sinistra',fr_right:'destra ➡️',fr_side:'Da che lato dello schermo sta: tocca per cambiare',b_ball:'🏐 Palla',t_ball:'🏐 Palla a {0}!',e_frfar:'L\'amico non è qui vicino',e_sleep:'Sta dormendo',fr_me:'Codice di questo F1d0: {0}',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
+h_notif:'Notifiche dal telefono',n_notif:'F1d0 può mostrare mail, messaggi e chiamate: gli arriva una richiesta HTTP da un\'app di automazione sul telefono (Tasker, MacroDroid, Home Assistant…). Di notte, se dorme, lampeggia solo il LED. Un tasto silenzia la notifica.',h_nt_test:'Prova',o_ntapp:'App generica',al_ntapp:'App della notifica di prova',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Messaggio',b_nt_call:'📞 Chiamata',b_nt_end:'📵 Fine chiamata',nt_count:'Ricevute dall\'accensione: {0} mail, {1} messaggi, {2} chiamate',h_nt_api:'Richiesta per l\'app',n_nt_api:'POST con l\'intestazione <code>X-F1d0: 1</code>; campi <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code> (nome o pacchetto: con un\'app nota, es. WhatsApp o <code>com.whatsapp</code>, gli occhi diventano la sua icona). Con un token impostato serve anche il campo <code>token</code> (tiene fuori chiamate casuali, non è una protezione vera: è HTTP in chiaro).',l_token:'Token',tok_none:'nessuno (basta l\'intestazione)',b_tok_new:'Nuovo token',b_tok_clear:'Togli il token',q_tok:'Togliere il token? Le app non ne avranno più bisogno.',t_toknew:'Nuovo token: aggiorna le app',t_tokdel:'Token tolto',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Messaggio!',x_nt_call:'📞 Squilla!',x_nt_call_end:'📵 Chiamata finita',h_phone:'Telefono',h_friends:'Amici',n_friends:'Altri F1d0 nei paraggi, via Bluetooth. Presentali per farli diventare amici: quando sono nella stessa stanza si salutano e si contagiano sbadigli, starnuti, puzzette e feste; giocano insieme e si passano la palla (indica a ognuno da che lato dello schermo sta l\'amico). Per un\'amicizia completa presentali da <b>tutte e due</b> le pagine.',b_frscan:'Aggiorna',fr_none:'Nessun F1d0 nei paraggi: devono essere accesi e collegati al Wi-Fi.',fr_near:'qui vicino',fr_far:'lontano',fr_seen:'sentito {0} fa',fr_never:'non ancora sentito',fr_now:'sentito adesso',fr_new:'nuovo',b_intro:'Presenta',b_frforget:'Dimentica',t_fradd:'{0} è un nuovo amico!',t_frdel:'{0} dimenticato',e_frgone:'Quel F1d0 non è più nei paraggi',e_frmax:'Troppi amici (massimo 4)',fr_left:'⬅️ sinistra',fr_right:'destra ➡️',fr_side:'Da che lato dello schermo sta: tocca per cambiare',b_ball:'🏐 Palla',t_ball:'🏐 Palla a {0}!',e_frfar:'L\'amico non è qui vicino',e_sleep:'Sta dormendo',fr_me:'Codice di questo F1d0: {0}',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
 n_pair:'Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un\'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l\'abbinamento.',
-b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni?',q_wphone:'Dimenticare il telefono Wi-Fi?',
+b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni (e le app collegate)?',
+l_sex:'Maschio o femmina?',o_sex_u:'Non detto',o_sex_m:'Maschio',o_sex_f:'Femmina',
+h_app:'App F1d0 (Android)',n_app:'Premi «Collega l\'app»: sul display compare un QR. Inquadralo con l\'app, poi conferma col <b>tasto</b> il numero che compare sia sul telefono sia sul display. Il codice vale 3 minuti e una volta sola.',b_app:'Collega l\'app',app_none:'Nessuna app collegata',app_phone:'Telefono',app_since:'dal {0}',b_appdel:'Scollega',q_app:'Scollegare questa app? Il telefono andrà ricollegato col QR.',t_appqr:'QR sul display: inquadralo con l\'app',t_appdel:'App scollegata',e_noble:'Il Bluetooth di F1d0 non è attivo',q_wphone:'Dimenticare il telefono Wi-Fi?',
 n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.',b_thisphone:'Questo è il mio telefono',
 h_wifi:'Rete Wi-Fi',h_saved:'Reti salvate',loading:'Caricamento…',n_vault:'Le password delle reti salvate restano su F1d0, cifrate; la pagina non le mostra mai.',
 h_addnet:'Aggiungi o cambia rete',b_scan:'Cerca reti',al_nets:'Reti trovate',n_24:'Solo reti a 2,4 GHz: quelle a 5 GHz la scheda non le vede.',
@@ -378,9 +387,11 @@ h_night:'Night',n_night:'At night it sleeps and the phone will not wake it up. S
 h_place:'Location and time zone',l_city:'Search city (uses the phone\'s internet)',p_city:'e.g. Rome',b_search:'Search',al_res:'Results',l_place:'Display name',
 l_lat:'Latitude',l_lon:'Longitude',l_tz:'Time zone',o_preset:'— preset —',tz_ce:'Central Europe (Rome)',tz_uk:'United Kingdom',tz_ee:'Eastern Europe',tz_use:'US East',tz_usw:'US West',
 l_posix:'POSIX TZ string',b_saveplace:'Save location and time zone',
-h_notif:'Phone notifications',n_notif:'F1d0 can show mail, messages and calls: it receives an HTTP request from an automation app on the phone (Tasker, MacroDroid, Home Assistant…). At night, while asleep, only the LED blinks. A button press silences the notification.',h_nt_test:'Test',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Message',b_nt_call:'📞 Call',b_nt_end:'📵 End call',nt_count:'Received since boot: {0} mails, {1} messages, {2} calls',h_nt_api:'Request for the app',n_nt_api:'POST with the header <code>X-F1d0: 1</code>; fields <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code>. With a token set the <code>token</code> field is required too (it keeps casual calls out, it is not real protection: plain HTTP).',l_token:'Token',tok_none:'none (the header is enough)',b_tok_new:'New token',b_tok_clear:'Remove the token',q_tok:'Remove the token? Apps will no longer need it.',t_toknew:'New token: update your apps',t_tokdel:'Token removed',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Message!',x_nt_call:'📞 Ringing!',x_nt_call_end:'📵 Call ended',h_phone:'Phone',h_friends:'Friends',n_friends:'Other F1d0 boards nearby, over Bluetooth. Introduce them to make friends: when they are in the same room they greet each other and catch each other\'s yawns, sneezes, toots and parties; they play together and pass each other the ball (tell each one on which side of the screen its friend sits). For a full friendship introduce them from <b>both</b> pages.',b_frscan:'Refresh',fr_none:'No F1d0 nearby: they must be on and connected to the Wi-Fi.',fr_near:'nearby',fr_far:'away',fr_seen:'heard {0} ago',fr_never:'not heard yet',fr_now:'heard just now',fr_new:'new',b_intro:'Introduce',b_frforget:'Forget',t_fradd:'{0} is a new friend!',t_frdel:'{0} forgotten',e_frgone:'That F1d0 is no longer nearby',e_frmax:'Too many friends (max 4)',fr_left:'⬅️ left',fr_right:'right ➡️',fr_side:'Which side of the screen it sits on: tap to change',b_ball:'🏐 Ball',t_ball:'🏐 Ball to {0}!',e_frfar:'That friend is not nearby',e_sleep:'It is asleep',fr_me:'This F1d0\'s code: {0}',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
+h_notif:'Phone notifications',n_notif:'F1d0 can show mail, messages and calls: it receives an HTTP request from an automation app on the phone (Tasker, MacroDroid, Home Assistant…). At night, while asleep, only the LED blinks. A button press silences the notification.',h_nt_test:'Test',o_ntapp:'Generic app',al_ntapp:'App of the test notification',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Message',b_nt_call:'📞 Call',b_nt_end:'📵 End call',nt_count:'Received since boot: {0} mails, {1} messages, {2} calls',h_nt_api:'Request for the app',n_nt_api:'POST with the header <code>X-F1d0: 1</code>; fields <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code> (name or package: with a known app, e.g. WhatsApp or <code>com.whatsapp</code>, the eyes become its icon). With a token set the <code>token</code> field is required too (it keeps casual calls out, it is not real protection: plain HTTP).',l_token:'Token',tok_none:'none (the header is enough)',b_tok_new:'New token',b_tok_clear:'Remove the token',q_tok:'Remove the token? Apps will no longer need it.',t_toknew:'New token: update your apps',t_tokdel:'Token removed',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Message!',x_nt_call:'📞 Ringing!',x_nt_call_end:'📵 Call ended',h_phone:'Phone',h_friends:'Friends',n_friends:'Other F1d0 boards nearby, over Bluetooth. Introduce them to make friends: when they are in the same room they greet each other and catch each other\'s yawns, sneezes, toots and parties; they play together and pass each other the ball (tell each one on which side of the screen its friend sits). For a full friendship introduce them from <b>both</b> pages.',b_frscan:'Refresh',fr_none:'No F1d0 nearby: they must be on and connected to the Wi-Fi.',fr_near:'nearby',fr_far:'away',fr_seen:'heard {0} ago',fr_never:'not heard yet',fr_now:'heard just now',fr_new:'new',b_intro:'Introduce',b_frforget:'Forget',t_fradd:'{0} is a new friend!',t_frdel:'{0} forgotten',e_frgone:'That F1d0 is no longer nearby',e_frmax:'Too many friends (max 4)',fr_left:'⬅️ left',fr_right:'right ➡️',fr_side:'Which side of the screen it sits on: tap to change',b_ball:'🏐 Ball',t_ball:'🏐 Ball to {0}!',e_frfar:'That friend is not nearby',e_sleep:'It is asleep',fr_me:'This F1d0\'s code: {0}',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
 n_pair:'Press «Pair», then within 2 minutes connect to <b>F1d0</b> from your phone with a BLE app (nRF Connect, LightBlue) and read the characteristic: the phone will ask to pair.',
-b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones?',q_wphone:'Forget the Wi-Fi phone?',
+b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones (and the paired apps)?',
+l_sex:'Boy or girl?',o_sex_u:'Not said',o_sex_m:'Boy',o_sex_f:'Girl',
+h_app:'F1d0 app (Android)',n_app:'Press «Pair the app»: a QR code appears on the display. Scan it with the app, then confirm with the <b>button</b> the number shown both on the phone and on the display. The code is good for 3 minutes, once.',b_app:'Pair the app',app_none:'No app paired',app_phone:'Phone',app_since:'since {0}',b_appdel:'Unpair',q_app:'Unpair this app? The phone will have to be paired again with the QR code.',t_appqr:'QR code on the display: scan it with the app',t_appdel:'App unpaired',e_noble:'F1d0\'s Bluetooth is off',q_wphone:'Forget the Wi-Fi phone?',
 n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, and press the button.',b_thisphone:'This is my phone',
 h_wifi:'Wi-Fi network',h_saved:'Saved networks',loading:'Loading…',n_vault:'Saved network passwords stay on F1d0, encrypted; this page never shows them.',
 h_addnet:'Add or change network',b_scan:'Scan networks',al_nets:'Networks found',n_24:'2.4 GHz networks only: the board cannot see 5 GHz ones.',
@@ -456,7 +467,7 @@ function charText(tr){
 const STAGE={cucciolo:'st_pup',giovane:'st_young',adulto:'st_adult'};
 const stage=s=>STAGE[s]?t(STAGE[s]):s;
 // Firmware HTTP error texts -> keys
-const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone'],[/non piu' nei paraggi/i,'e_frgone'],[/troppi amici/i,'e_frmax'],[/non qui vicino/i,'e_frfar'],[/^dorme/i,'e_sleep']];
+const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone'],[/non piu' nei paraggi/i,'e_frgone'],[/troppi amici/i,'e_frmax'],[/non qui vicino/i,'e_frfar'],[/^dorme/i,'e_sleep'],[/bluetooth non attivo/i,'e_noble']];
 
 const MOODS={idle:'😐',happy:'😊',surprised:'😮',sleepy:'😴',angry:'😠',sad:'😢',wink:'😉',suspicious:'🤨',love:'😍'};
 const NEEDS=[['energy','var(--en)'],['affection','var(--af)'],['fun','var(--fu)']];
@@ -485,7 +496,17 @@ async function save(o){const r=await post('/api/config',enc(o));if(r){toast(t(r.
 function mood(m){post('/api/mood',enc({mood:m,ms:$('dur').value})).then(r=>{if(r)toast(m=='auto'?t('t_auto'):t('t_mood',t('m_'+m)));refresh()})}
 function act(a){post('/api/act',enc({action:a})).then(r=>{if(r){toast(t('x_'+a));setTimeout(()=>{refresh();if(tab=='memories')diary()},800)}})}
 function phone(a){post('/api/phone',enc({action:a})).then(r=>{if(r)toast(t(a=='this'?'t_phone':'t_done'));refresh()})}
-function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(t(a=='pair'?'t_pairing':'t_done'));refresh()})}
+function ble(a){post('/api/ble',enc({action:a})).then(r=>{if(r)toast(t(a=='pair'?'t_pairing':'t_done'));refresh();if(a=='forget')apps()})}
+function appPair(){post('/api/app',enc({action:'pair'})).then(r=>{if(r)toast(t('t_appqr'))})}
+function apps(){return once('apps',async()=>{const j=await (await fetch('/api/app')).json();
+  const el=$('applist');el.textContent='';
+  if(!j.apps.length){const d=document.createElement('small');d.textContent=t('app_none');el.appendChild(d)}
+  j.apps.forEach(x=>{const r=document.createElement('div'),n=document.createElement('span');r.className='net';
+    n.textContent='📱 '+(x.label||t('app_phone'))+' ';
+    if(x.created){const sm=document.createElement('small');sm.textContent='('+t('app_since',new Date(x.created*1000).toLocaleDateString(LOC()))+')';n.appendChild(sm)}
+    const b=document.createElement('button');b.textContent=t('b_appdel');
+    b.onclick=async()=>{if(!confirm(t('q_app')))return;if(await post('/api/app',enc({action:'remove',i:x.i}))){toast(t('t_appdel'));apps();refresh()}};
+    r.append(n,b);el.appendChild(r)})})}
 function wifi(){
   const n=$('ssid').value;
   if(!n){toast(t('t_needssid'));return}
@@ -547,7 +568,7 @@ function ntfInfo(){return once('ntf',async()=>{const j=await (await fetch('/api/
   const k=$('nttok');k.textContent='';const a=document.createElement('span'),b=document.createElement('span');
   a.textContent=t('l_token');b.textContent=j.token||t('tok_none');k.appendChild(a);k.appendChild(b);
   $('ntcurl').textContent="curl -X POST http://"+location.host+"/api/notify -H 'X-F1d0: 1' -d 'type=mail&from=Anna&app=Gmail"+(j.token?"&token="+j.token:"")+"'"})}
-function ntfTest(ty){post('/api/notify',enc({type:ty,from:'Test',app:'F1d0',token:ntfTok})).then(r=>{if(r){toast(t('x_nt_'+ty));setTimeout(ntfInfo,500)}})}
+function ntfTest(ty){post('/api/notify',enc({type:ty,from:'Test',app:$('ntapp').value,token:ntfTok})).then(r=>{if(r){toast(t('x_nt_'+ty));setTimeout(ntfInfo,500)}})}
 function ntfToken(a){if(a=='token_clear'&&!confirm(t('q_tok')))return;
   post('/api/notify',enc({type:a,token:ntfTok})).then(r=>{if(r){toast(t(a=='token_new'?'t_toknew':'t_tokdel'));ntfInfo()}})}
 const ago=x=>x<60?t('fr_now'):t('fr_seen',dur(x));
@@ -675,7 +696,7 @@ async function refresh(){
     first=false;
     $('bright').value=s.cfg.bright;$('bv').textContent=s.cfg.bright;
     $('nf').value=s.cfg.night_from;$('nt').value=s.cfg.night_to;$('ia').checked=s.cfg.info_auto;$('lo').checked=s.cfg.led_on;$('ln').checked=s.cfg.led_night;
-    $('pname').value=s.cfg.name;$('place').value=s.cfg.place;$('tz').value=s.cfg.tz;$('ssid').value=s.cfg.ssid;
+    $('pname').value=s.cfg.name;$('psex').value=s.cfg.sex||'';$('place').value=s.cfg.place;$('tz').value=s.cfg.tz;$('ssid').value=s.cfg.ssid;
     if(s.cfg.has_loc){$('lat').value=s.cfg.lat;$('lon').value=s.cfg.lon}
     $('setupban').hidden=!setup;
     updPass();
@@ -711,8 +732,12 @@ function otaShow(msg,pct){
 async function ghCheck(){
   const b=$('ghb');b.disabled=true;$('ghrow').hidden=true;
   try{
-    const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{headers:{Accept:'application/vnd.github+json'}});
-    if(!r.ok)throw 0;const j=await r.json();const tag=j.tag_name;
+    // the repo also hosts the Android app (tags app-vX.Y.Z): pick the newest firmware release
+    const r=await fetch('https://api.github.com/repos/'+REPO+'/releases?per_page=30',{headers:{Accept:'application/vnd.github+json'}});
+    if(!r.ok)throw 0;
+    const j=(await r.json()).filter(x=>!x.draft&&!x.prerelease&&/^v\d+\.\d+\.\d+$/.test(x.tag_name))
+      .reduce((a,x)=>!a||newer(x.tag_name,a.tag_name)?x:a,null);
+    if(!j)throw 0;const tag=j.tag_name;
     if(!ver){const v=await (await fetch('/api/version',{cache:'no-store'})).json();verData=v;renderVer()}
     if(!newer(tag,ver)){otaShow(t('o_latest',tag));return}
     if(!(j.assets||[]).some(a=>a.name=='f1d0-'+tag+'-esp32c6-'+((verData&&verData.img)||'8MB')+'.bin')){otaShow(t('o_noasset',tag));return}
@@ -768,7 +793,7 @@ function show(x,wifi){
   if(location.hash!='#'+x)history.replaceState(null,'','#'+x);
   scrollTo(0,0);
   if(x=='memories'){diary();if(last)renderMem(last)}
-  if(x=='settings'){nets();friends();ntfInfo()}
+  if(x=='settings'){nets();friends();ntfInfo();apps()}
   if(x=='info'){version();if(!ota||ota.state!='installing')otaPoll()}
   if(wifi)$('wifisec').scrollIntoView();
 }

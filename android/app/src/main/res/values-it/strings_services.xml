@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Testi del livello servizi (notifiche, aggiornamento). Chiavi allineate con values/. -->
+<resources>
+    <string name="svc_update_channel">Aggiornamenti dell\'app</string>
+    <string name="svc_update_title">Nuova versione dell\'app</string>
+    <string name="svc_update_text">È disponibile F1d0 %1$s: tocca per aggiornare</string>
+    <string name="svc_listener_label">F1d0: inoltra le notifiche al cucciolo</string>
+</resources>

@@ -8,6 +8,7 @@
 
 #include "app.h"
 #include "ball.h"
+#include "ble_app.h"
 #include "ble_presence.h"
 #include "button.h"
 #include "display.h"
@@ -67,6 +68,10 @@ static const char *TAG = "f1d0";
 #define SETUP_EVERY_MS  20000   /* setup AP on: face shown this long between the QR codes */
 #define STATS_MS        15000   /* 5 s hold: stats card */
 #define QR_MS           25000   /* 10 s hold / setup AP: each QR code */
+#define QR_APP_MS       60000   /* the companion-app pairing QR code */
+#define FIND_MS         3000    /* app "where are you?": surprised face, blinking LED */
+#define CODE_QUIET_MS   1000    /* after confirming a pairing code the button rests this long */
+#define FIND_LED_RGB    0xFFFFFF
 #define BRIGHT_ASLEEP   8
 #define FRIEND_GREET_S  600     /* a friend back after this long (or met for the first time): a greeting */
 
@@ -79,6 +84,8 @@ static int64_t s_info_until_us;
 static app_status_t s_status = {.mood = FACE_MOOD_COUNT};
 static button_event_t s_poke;                     /* web "pet"/"play" */
 static face_scene_t s_poke_scene;                 /* web scene request */
+static int64_t s_find_until_us;                   /* app "where are you?" */
+static bool s_pair_qr_req;                        /* web: show the app pairing QR code */
 
 void app_set_manual_mood(face_mood_t mood, uint32_t ms)
 {
@@ -114,6 +121,22 @@ void app_get_status(app_status_t *out)
 {
     portENTER_CRITICAL(&s_lock);
     *out = s_status;
+    out->manual_timed = s_manual != FACE_MOOD_COUNT && s_manual_until_us != 0;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void app_find(void)
+{
+    app_set_manual_mood(FACE_MOOD_SURPRISED, FIND_MS);
+    portENTER_CRITICAL(&s_lock);
+    s_find_until_us = esp_timer_get_time() + FIND_MS * 1000LL;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+void app_show_pair_qr(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_pair_qr_req = true;
     portEXIT_CRITICAL(&s_lock);
 }
 
@@ -232,12 +255,19 @@ static void apply_zzz(bool on)
     }
 }
 
+static bool s_panel_reshow;     /* show the panel again (a new pairing QR code) */
+
 static void apply_panel(panel_t panel, bool refresh)
 {
     static panel_t shown = PANEL_NONE;
+    if (s_panel_reshow && panel == shown && lvgl_port_lock(0)) {
+        s_panel_reshow = false;
+        panel_show(panel);
+        lvgl_port_unlock();
+    }
     if ((panel != shown || (refresh && (panel == PANEL_STATS || panel == PANEL_OTA))) && lvgl_port_lock(0)) {
         if (panel != shown) {
-            static const char *const NAMES[] = {"none", "stats", "qr wifi", "qr web", "ota"};
+            static const char *const NAMES[] = {"none", "stats", "qr wifi", "qr web", "ota", "qr app", "pair code"};
             ESP_LOGI(TAG, "panel=%s", NAMES[panel]);
             panel_show(panel);
             shown = panel;
@@ -317,7 +347,8 @@ static bool in_night(const settings_t *cfg)
  *   - a call interrupts a mail/message scene; mail and message wait for the current notification
  *   - any button press during a notification silences it (a call: same as call_end) and is
  *     otherwise ignored
- *   - while it plays the LED pulses with the scene (red mail, blue message, green call)
+ *   - while it plays the LED pulses with the scene (red mail, blue message, green call; a known
+ *     app: its colour)
  */
 #define NOTIF_LED_ONLY_MS   1800
 #define NOTIF_RGB_MAIL      0xEA4335
@@ -361,6 +392,7 @@ static void behaviour_loop(void)
     notify_type_t notif_type = NOTIFY_NONE; /* ... of this kind */
     uint32_t notif_led_until = 0;           /* LED pulses for the notification until this time */
     notify_type_t notif_led_type = NOTIFY_NONE;
+    uint32_t notif_led_rgb = 0;             /* the app's colour (0 = by type) */
     notify_event_t notif_ev;
     bool notif_start = false;
     uint8_t play_session = 0;               /* our last play invitation to friends, 0 = none */
@@ -388,6 +420,7 @@ static void behaviour_loop(void)
 
         /* inputs */
         button_event_t btn = button_take_event();
+        const bool physical = btn != BUTTON_NONE;   /* the real button, not a poke from the web / app */
         if (btn == BUTTON_NONE) {
             portENTER_CRITICAL(&s_lock);
             btn = s_poke;
@@ -400,6 +433,21 @@ static void behaviour_loop(void)
             last_button = now;
         }
         const bool pressed = btn != BUTTON_NONE;    /* any use of the button counts as presence */
+
+        /* BLE pairing: a Numeric Comparison code waits on the display. Only the real button says
+         * "yes" (a poke from the LAN must not approve a stranger); everything else waits. */
+        ble_presence_t blep;
+        ble_presence_get(&blep);
+        static uint32_t code_quiet_until;
+        if (blep.code >= 0) {
+            if (physical) {
+                ble_presence_code_reply(true);
+                code_quiet_until = now + CODE_QUIET_MS;
+            }
+            btn = BUTTON_NONE;
+        } else if ((int32_t)(code_quiet_until - now) > 0) {
+            btn = BUTTON_NONE;
+        }
 
         /* firmware update waiting on screen: a long press installs it (a deliberate gesture,
          * not the petting press), a short or double press cancels it; nothing else reacts */
@@ -435,25 +483,56 @@ static void behaviour_loop(void)
         }
 
         /* full-screen panels: 5 s hold = stats, 10 s hold = QR codes; any press closes them */
+        static bool qr_cycle;                       /* the 10 s hold cycle: Wi-Fi, page, then the app */
+        static bool qr_app_first;                   /* ... at home: the app first, then the page */
+        portENTER_CRITICAL(&s_lock);
+        const bool pair_qr_req = s_pair_qr_req;
+        s_pair_qr_req = false;
+        portEXIT_CRITICAL(&s_lock);
         if (btn == BUTTON_HOLD_STATS) {
             panel = PANEL_STATS;
             panel_until = now + STATS_MS;
             btn = BUTTON_NONE;
         } else if (btn == BUTTON_HOLD_QR) {
-            panel = net.ap_on ? PANEL_QR_WIFI : PANEL_QR_WEB;
-            panel_until = now + QR_MS;
+            qr_app_first = !net.ap_on && ble_presence_ready() && ble_app_pair_open() == ESP_OK;
+            if (qr_app_first) {
+                panel = PANEL_QR_APP;               /* the app QR first: it is the one people want */
+                panel_until = now + QR_APP_MS;
+            } else {
+                panel = net.ap_on ? PANEL_QR_WIFI : PANEL_QR_WEB;
+                panel_until = now + QR_MS;
+                qr_cycle = true;
+            }
             btn = BUTTON_NONE;
         } else if (btn != BUTTON_NONE && panel != PANEL_NONE) {
             panel = PANEL_NONE;
             btn = BUTTON_NONE;
         }
         if (panel != PANEL_NONE && (int32_t)(now - panel_until) >= 0) {
-            if (panel == PANEL_QR_WIFI) {
+            if (panel == PANEL_QR_WIFI || (panel == PANEL_QR_APP && qr_app_first)) {
                 panel = PANEL_QR_WEB;               /* then the web page */
                 panel_until = now + QR_MS;
+                qr_app_first = false;
+            } else if (panel == PANEL_QR_WEB && qr_cycle && ble_presence_ready() && ble_app_pair_open() == ESP_OK) {
+                panel = PANEL_QR_APP;               /* then the companion app (opens the pairing window) */
+                panel_until = now + QR_APP_MS;
             } else {
                 panel = PANEL_NONE;
             }
+        }
+        if (pair_qr_req && ble_app_pair_open() == ESP_OK) {
+            s_panel_reshow = panel == PANEL_QR_APP;     /* already on screen: new secret, new code */
+            panel = PANEL_QR_APP;
+            panel_until = now + QR_APP_MS;
+        }
+        if (panel == PANEL_QR_APP && !ble_app_secret_active()) {
+            panel = PANEL_NONE;                     /* paired (or the window closed): the code is spent */
+        }
+        if (panel != PANEL_QR_APP) {
+            qr_app_first = false;
+        }
+        if (panel != PANEL_QR_WIFI && panel != PANEL_QR_WEB) {
+            qr_cycle = false;
         }
         ble_presence_t ble;
         ble_presence_get(&ble);
@@ -714,7 +793,9 @@ static void behaviour_loop(void)
             const bool notif_busy = (int32_t)(notif_until - now) > 0;
             if (notify_take(&notif_ev, notif_busy)) {
                 const notify_type_t ty = notif_ev.type;
-                const bool screen = !(night && asleep) && manual == FACE_MOOD_COUNT && !ota_busy() && !ota_waiting_confirm();
+                /* a full-screen panel (stats, QR codes, pairing code) stays: the LED tells about it */
+                const bool screen = !(night && asleep) && manual == FACE_MOOD_COUNT && !ota_busy() && !ota_waiting_confirm() &&
+                                    panel == PANEL_NONE;
                 ESP_LOGI(TAG, "notification: %s x%u%s", ty == NOTIFY_MAIL ? "mail" : ty == NOTIFY_MESSAGE ? "message" :
                          ty == NOTIFY_CALL ? "call" : "call end", notif_ev.count, screen ? "" : " (LED only)");
                 if (ty == NOTIFY_CALL_END) {
@@ -748,12 +829,14 @@ static void behaviour_loop(void)
                     const uint32_t len = face_scene_duration_ms(notify_scene(ty));
                     notif_until = now + len;
                     notif_led_type = ty;
+                    notif_led_rgb = face_note_app_color(notif_ev.app_kind);
                     notif_led_until = now + len;
                     if ((int32_t)(now + len + FIDGET_MIN_MS - next_fidget) > 0) {
                         next_fidget = now + len + FIDGET_MIN_MS;
                     }
                 } else {
                     notif_led_type = ty;            /* dark screen: just the LED */
+                    notif_led_rgb = face_note_app_color(notif_ev.app_kind);
                     notif_led_until = now + (ty == NOTIFY_CALL ? NOTIFY_CALL_MS : NOTIF_LED_ONLY_MS);
                 }
             }
@@ -816,6 +899,7 @@ static void behaviour_loop(void)
             notify_caption(&notif_ev, caption, sizeof(caption));
             if (lvgl_port_lock(0)) {
                 face_set_notify_text(caption);
+                face_set_notify_app(notif_ev.app_kind);
                 face_play_scene(notify_scene(notif_type));
                 lvgl_port_unlock();
             }
@@ -882,7 +966,9 @@ static void behaviour_loop(void)
         apply_rainbow(rainbow_on);
 
         /* backlight */
-        const panel_t shown_panel = ota_busy() || ota_waiting_confirm() ? PANEL_OTA : panel;
+        const panel_t shown_panel = ota_busy() || ota_waiting_confirm() ? PANEL_OTA
+                                    : blep.code >= 0                      ? PANEL_PAIR_CODE
+                                                                          : panel;
         apply_panel(shown_panel, refresh);
         const bool dim = asleep && manual == FACE_MOOD_COUNT && !show_info && shown_panel == PANEL_NONE;
         apply_brightness(dim ? BRIGHT_ASLEEP : cfg.brightness);
@@ -890,14 +976,20 @@ static void behaviour_loop(void)
 
         /* LED under the display: mirrors what the screen shows */
         const uint8_t led_level = (uint8_t)(cfg.brightness * LED_MAX / 100);
-        if (!cfg.led_on) {
+        portENTER_CRITICAL(&s_lock);
+        const bool finding = now_us < s_find_until_us;
+        portEXIT_CRITICAL(&s_lock);
+        if (finding) {
+            led_set(LED_SOLID, FIND_LED_RGB, (now / 150) % 2 ? LED_MAX : 0);   /* "here I am", even with the LED off */
+        } else if (!cfg.led_on) {
             led_set(LED_OFF, 0, 0);
         } else if ((int32_t)(notif_led_until - now) > 0) {
             /* notification: the LED pulses (call: fast); at night dimmer */
             const bool call = notif_led_type == NOTIFY_CALL;
             const bool on = (now / (call ? 250 : 350)) % 2 == 0;
-            led_set(LED_SOLID, call ? NOTIF_RGB_CALL : notif_led_type == NOTIFY_MAIL ? NOTIF_RGB_MAIL : NOTIF_RGB_MESSAGE,
-                    on ? (night ? LED_NIGHT : led_level) : 0);
+            const uint32_t rgb = notif_led_rgb ? notif_led_rgb : call ? NOTIF_RGB_CALL
+                                 : notif_led_type == NOTIFY_MAIL ? NOTIF_RGB_MAIL : NOTIF_RGB_MESSAGE;
+            led_set(LED_SOLID, rgb, on ? (night ? LED_NIGHT : led_level) : 0);
         } else if (net.ap_on) {
             led_set(LED_BLINK, LED_SETUP_RGB, LED_MAX);                 /* waiting to be configured */
         } else if (show_info) {
@@ -913,6 +1005,8 @@ static void behaviour_loop(void)
         portENTER_CRITICAL(&s_lock);
         s_status.asleep = asleep;
         s_status.manual = manual != FACE_MOOD_COUNT;
+        s_status.night = night;
+        s_status.panel = shown_panel != PANEL_NONE;
         portEXIT_CRITICAL(&s_lock);
 
         vTaskDelay(pdMS_TO_TICKS(LOOP_MS));
@@ -981,6 +1075,7 @@ void app_main(void)
     ESP_ERROR_CHECK(settings_init());
     mind_init();
     friends_init();
+    ble_app_init();
     ESP_ERROR_CHECK(button_init());
 #if F1D0_HAS_RADAR
     ESP_ERROR_CHECK(radar_init());

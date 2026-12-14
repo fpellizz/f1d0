@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from docs/app/art/app-icon-background.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path
+        android:pathData="M0,0 h108 v108 h-108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108">
+                <item android:offset="0" android:color="#FFE9D2"/>
+                <item android:offset="1" android:color="#FFCDB8"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M28,32 L29.6,36 L33.6,37.6 L29.6,39.2 L28,43.2 L26.4,39.2 L22.4,37.6 L26.4,36Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.8"/>
+    <path
+        android:pathData="M80,26 L81.2,28.8 L84,30 L81.2,31.2 L80,34 L78.8,31.2 L76,30 L78.8,28.8Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.8"/>
+</vector>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>F1d0 app icon (adaptive foreground)</title>
+  <defs>
+    <linearGradient id="iconFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D9C2F5"/><stop offset="1" stop-color="#C3A6EC"/>
+    </linearGradient>
+  </defs>
+  <!-- face fits the 66 dp safe zone (circle r=33 centred at 54,54) -->
+  <g transform="translate(54 54) scale(.3) translate(-128 -132)">
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="ears" fill="url(#iconFur)">
+      <path d="M52,118 Q44,62 60,46 Q76,40 112,74Z"/>
+      <path d="M204,118 Q212,62 196,46 Q180,40 144,74Z"/>
+    </g>
+  </g>
+  <g id="ear-inner" fill="#FFB3C6">
+    <path d="M62,100 Q58,68 66,58 Q76,56 96,76Z"/>
+    <path d="M194,100 Q198,68 190,58 Q180,56 160,76Z"/>
+  </g>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round">
+    <path id="head" d="M128,64 C194,64 226,104 226,148 C226,196 186,222 128,222 C70,222 30,196 30,148 C30,104 62,64 128,64Z" fill="url(#iconFur)"/>
+  </g>
+  <ellipse id="muzzle" cx="128" cy="178" rx="40" ry="26" fill="#FFF6EC"/>
+  <g id="eyes">
+    <ellipse cx="97" cy="146" rx="14" ry="18" fill="#3A2A35"/>
+    <ellipse cx="159" cy="146" rx="14" ry="18" fill="#3A2A35"/>
+    <g fill="#FFFFFF">
+      <circle cx="101" cy="138" r="6"/><circle cx="92" cy="155" r="2.4"/>
+      <circle cx="163" cy="138" r="6"/><circle cx="154" cy="155" r="2.4"/>
+    </g>
+  </g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".6">
+    <ellipse cx="70" cy="178" rx="13" ry="8"/>
+    <ellipse cx="186" cy="178" rx="13" ry="8"/>
+  </g>
+  <path id="nose" d="M121,166 Q128,162 135,166 Q132,172 128,173 Q124,172 121,166Z" fill="#F48A9C" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M116,178 Q122,186 128,178 Q134,186 140,178" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path id="heart" d="M128,104 C124,96 112,98 114,108 C116,114 128,120 128,120 C128,120 140,114 142,108 C144,98 132,96 128,104Z" fill="#FF8FA8" stroke="#4A3B47" stroke-width="3.5" stroke-linejoin="round"/>
+  </g>
+</svg>

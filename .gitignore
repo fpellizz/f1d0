@@ -14,3 +14,17 @@ firmware/sdkconfig.pre-*
 
 # 4 MB variant build directory
 firmware/build-*/
+
+# Android app: build outputs, local SDK path, IDE files, signing material (kept in ~/.config/f1d0-android)
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+android/captures/
+*.jks
+*.keystore
+android/keystore.properties

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the services layer (notifications, update). Keep keys in sync with values-it/. -->
+<resources>
+    <string name="svc_update_channel">App updates</string>
+    <string name="svc_update_title">New version of the app</string>
+    <string name="svc_update_text">F1d0 %1$s is available: tap to update</string>
+    <string name="svc_listener_label">F1d0: forward notifications to your pet</string>
+</resources>

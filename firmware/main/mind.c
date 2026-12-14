@@ -111,6 +111,7 @@ static bool s_low_fun, s_low_aff;
 
 static mind_diary_entry_t s_diary[MIND_DIARY_LEN];
 static int s_diary_head, s_diary_n;
+static volatile uint16_t s_diary_seq;
 
 static float clampf(float v)
 {
@@ -145,8 +146,19 @@ static void diary_add(const char *text)
         s_diary_n++;
     }
     s_diary_dirty = true;
+    s_diary_seq++;
     portEXIT_CRITICAL(&s_lock);
     ESP_LOGI(TAG, "diary: %s", text);
+}
+
+void mind_diary_note(const char *text)
+{
+    diary_add(text);
+}
+
+uint16_t mind_diary_seq(void)
+{
+    return s_diary_seq;
 }
 
 /* ---- persistence ---- */

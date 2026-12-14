@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 hamster (sleepy)</title>
+  <defs>
+    <linearGradient id="hamFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBD09A"/><stop offset="1" stop-color="#EFB277"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="128" cy="239" rx="82" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="body">
+      <ellipse cx="128" cy="192" rx="66" ry="44" fill="url(#hamFur)"/>
+      <ellipse cx="128" cy="206" rx="40" ry="28" fill="#FFF6EC" stroke="none"/>
+      <ellipse cx="98" cy="230" rx="18" ry="10" fill="#FFC9C9"/>
+      <ellipse cx="158" cy="230" rx="18" ry="10" fill="#FFC9C9"/>
+    </g>
+    <g id="ears">
+      <circle transform="rotate(-10 128 112)" cx="64" cy="58" r="22" fill="url(#hamFur)"/>
+      <circle transform="rotate(10 128 112)" cx="192" cy="58" r="22" fill="url(#hamFur)"/>
+    </g>
+    <path id="head" d="M128,42 C188,42 218,78 218,118 C218,162 182,186 128,186 C74,186 38,162 38,118 C38,78 68,42 128,42Z" fill="url(#hamFur)"/>
+  </g>
+  <g id="ear-inner" fill="#FFB3BE">
+    <circle transform="rotate(-10 128 112)" cx="64" cy="58" r="11"/><circle transform="rotate(10 128 112)" cx="192" cy="58" r="11"/>
+  </g>
+  <path id="face-cream" d="M48,138 Q60,112 92,134 Q110,146 128,140 Q146,146 164,134 Q196,112 208,138 Q204,176 128,180 Q52,176 48,138Z" fill="#FFF6EC"/>
+  <path id="stripe" d="M128,46 Q120,62 128,78 Q136,62 128,46Z" fill="#E7A065"/>
+  <g id="eyes"><path d="M84,115 Q97,125 110,115" fill="none" stroke="#3A2A35" stroke-width="5" stroke-linecap="round"/><path d="M146,115 Q159,125 172,115" fill="none" stroke="#3A2A35" stroke-width="5" stroke-linecap="round"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".55">
+    <ellipse cx="72" cy="146" rx="14" ry="8"/>
+    <ellipse cx="184" cy="146" rx="14" ry="8"/>
+  </g>
+  <path id="nose" d="M122,132 Q128,128 134,132 Q132,138 128,139 Q124,138 122,132Z" fill="#F48A9C" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M122,146 Q128,151 134,146" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"/>
+  <g id="seed" stroke="#4A3B47" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M128,186 Q146,202 128,226 Q110,202 128,186Z" fill="#8C7A86" stroke-width="4"/>
+    <path d="M125,195 Q131,205 126,218" fill="none" stroke="#FFF6EC" stroke-width="3"/>
+  </g>
+  <g id="paws" fill="#FFF6EC" stroke="#4A3B47" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="112" cy="207" rx="11" ry="10"/>
+    <ellipse cx="144" cy="207" rx="11" ry="10"/>
+  </g>
+  <g id="zzz" fill="none" stroke="#8C7BD8" stroke-linecap="round" stroke-linejoin="round"><path d="M220,36 h11 l-11,11 h11" stroke-width="3"/><path d="M230,6 h17 l-17,17 h17" stroke-width="4.2"/></g>
+</svg>

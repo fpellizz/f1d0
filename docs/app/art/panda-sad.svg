@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 panda (sad)</title>
+  <defs>
+    <linearGradient id="pandaLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE8E6"/>
+    </linearGradient>
+    <linearGradient id="pandaDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#66566A"/><stop offset="1" stop-color="#55465A"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="128" cy="239" rx="80" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="body">
+      <ellipse cx="128" cy="194" rx="60" ry="42" fill="url(#pandaLight)"/>
+      <ellipse cx="98" cy="229" rx="22" ry="12" fill="url(#pandaDark)"/>
+      <ellipse cx="158" cy="229" rx="22" ry="12" fill="url(#pandaDark)"/>
+    </g>
+    <g id="ears" fill="url(#pandaDark)">
+      <circle transform="rotate(-20 128 112)" cx="62" cy="54" r="24"/>
+      <circle transform="rotate(20 128 112)" cx="194" cy="54" r="24"/>
+    </g>
+    <ellipse id="head" cx="128" cy="112" rx="88" ry="74" fill="url(#pandaLight)"/>
+    <g id="paws" fill="url(#pandaDark)">
+      <ellipse cx="104" cy="204" rx="15" ry="17"/>
+      <ellipse cx="152" cy="204" rx="15" ry="17"/>
+    </g>
+  </g>
+  <g id="patches" fill="#5A4A5E">
+    <ellipse cx="94" cy="118" rx="24" ry="29" transform="rotate(28 94 118)"/>
+    <ellipse cx="162" cy="118" rx="24" ry="29" transform="rotate(-28 162 118)"/>
+  </g>
+  <g id="eyes"><ellipse cx="97" cy="116" rx="13" ry="17" fill="#3A2A35" stroke="#FFF6EC" stroke-width="3"/><circle cx="101" cy="109" r="5.5" fill="#fff"/><circle cx="92" cy="124" r="2.2" fill="#fff"/><ellipse cx="159" cy="116" rx="13" ry="17" fill="#3A2A35" stroke="#FFF6EC" stroke-width="3"/><circle cx="163" cy="109" r="5.5" fill="#fff"/><circle cx="154" cy="124" r="2.2" fill="#fff"/></g><g fill="none" stroke="#FFF6EC" stroke-width="9" stroke-linecap="round"><path d="M84,94 Q96,90 108,86"/><path d="M172,94 Q160,90 148,86"/></g><g id="brows" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"><path d="M84,94 Q96,90 108,86"/><path d="M172,94 Q160,90 148,86"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".55">
+    <ellipse cx="70" cy="146" rx="12" ry="7"/>
+    <ellipse cx="186" cy="146" rx="12" ry="7"/>
+  </g>
+  <path id="nose" d="M120,133 Q128,129 136,133 Q133,140 128,141 Q123,140 120,133Z" fill="#4A3B47" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M117,153 Q128,143 139,153" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"/>
+  <path id="tear" d="M84,132 Q78,144 78,149 A7,7 0 0 0 92,149 Q92,144 84,132Z" fill="#8FD3FF" stroke="#4A3B47" stroke-width="2.5"/><ellipse cx="82" cy="148" rx="2" ry="3" fill="#fff"/>
+</svg>

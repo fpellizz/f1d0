@@ -66,6 +66,29 @@ static inline bool face_scene_is_notification(face_scene_t s)
  *  scene; empty or NULL = none. Call before face_play_scene(), LVGL lock held. */
 void face_set_notify_text(const char *text);
 
+/** App a notification comes from: picks the icon the eyes turn into (evocative shapes in the
+ *  app's colours, not the logos). GENERIC = the plain envelope / chat bubble of the scene. */
+typedef enum {
+    FACE_NOTE_GENERIC = 0,
+    FACE_NOTE_GMAIL,        /* white envelope, red / blue / green / yellow edges */
+    FACE_NOTE_OUTLOOK,      /* blue envelope with a white ring */
+    FACE_NOTE_SMS,          /* blue chat bubble, white typing dots */
+    FACE_NOTE_WHATSAPP,     /* round green bubble with a white handset */
+    FACE_NOTE_TELEGRAM,     /* light-blue disc with a white paper plane */
+    FACE_NOTE_INSTAGRAM,    /* purple / pink / orange rounded square with a lens and a flash */
+    FACE_NOTE_MESSENGER,    /* blue round bubble with a white zigzag */
+    FACE_NOTE_FACEBOOK,     /* blue rounded square with a white "f" stroke */
+    FACE_NOTE_SIGNAL,       /* blue disc with a white round bubble */
+    FACE_NOTE_COUNT,
+} face_note_app_t;
+
+/** Icon of the next notification scene (mail / message: the icon replaces the envelope or the
+ *  bubble; call: the handset takes the app colour). Call before face_play_scene(), LVGL lock held. */
+void face_set_notify_app(face_note_app_t app);
+
+/** Main colour of the app's icon (0xRRGGBB), 0 for GENERIC / unknown. */
+uint32_t face_note_app_color(face_note_app_t app);
+
 /** Play a short scripted scene over the current (idle) face; any face_set_mood() aborts it.
  *  Call with the LVGL lock held. */
 void face_play_scene(face_scene_t scene);

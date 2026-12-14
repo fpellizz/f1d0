@@ -36,12 +36,19 @@ typedef struct {
     notify_type_t type;
     uint16_t count;                 /* mails / messages merged into this one */
     char from[NOTIFY_FROM_LEN];     /* sender, ASCII only */
-    char app[NOTIFY_APP_LEN];       /* originating app, ASCII only */
+    char app[NOTIFY_APP_LEN];       /* originating app, ASCII only (known apps: their name) */
+    face_note_app_t app_kind;       /* known app -> its icon on the face */
 } notify_event_t;
 
 /** Queue a notification. `from` / `app` may be NULL or empty; non-ASCII bytes are replaced and
- *  the text is truncated. Returns false for a bad type. */
+ *  the text is truncated. A known `app` (see notify_app_kind) is stored under its short name.
+ *  Returns false for a bad type. */
 bool notify_post(notify_type_t type, const char *from, const char *app);
+
+/** Known app from a package name or a human name, case-insensitive ("com.whatsapp",
+ *  "WhatsApp Business", "org.telegram.messenger", "Gmail"...); FACE_NOTE_GENERIC if unknown.
+ *  `name`, if not NULL, gets its short display name (NULL if unknown). */
+face_note_app_t notify_app_kind(const char *app, const char **name);
 
 /** Next notification to play now, if any. `busy` = a notification scene is playing: then only a
  *  call (or the end of one) is returned, the rest waits. */

@@ -548,6 +548,9 @@ static void note_line(int i, const lv_point_precise_t *rel, int n, int32_t ox, i
 
 static void note_hide_all(void)
 {
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_grad_dir(s_eye[i], LV_GRAD_DIR_NONE, 0);    /* the Instagram square */
+    }
     for (int i = 0; i < NOTE_LINES; i++) {
         lv_obj_add_flag(s_nline[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -586,6 +589,157 @@ static void note_caption(uint32_t t, uint32_t from, uint32_t to)
     const int32_t in = seg(t, from, from + 250, 0, 255), out = seg(t, to - 250, to, 255, 0);
     lv_obj_set_style_text_opa(s_nlbl, (lv_opa_t)(in < out ? in : out), 0);
     lv_obj_remove_flag(s_nlbl, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* App icons the eyes turn into (face_set_notify_app). Evocative, not the logos: a generic motif
+ * (envelope, bubble, handset, plane, lens...) in the app's colours, built from the pooled lines
+ * (4 per eye) and dots (3 per eye). Eye size / radius / colour per icon. */
+typedef struct {
+    uint32_t eye;           /* eye colour once morphed */
+    uint8_t w, h, r;        /* eye size and corner radius */
+} note_icon_t;
+
+static const note_icon_t s_note_icons[FACE_NOTE_COUNT] = {
+    [FACE_NOTE_GENERIC] = {0xFFFFFF, 64, 46, 16},     /* chat bubble (the generic mail uses GMAIL) */
+    [FACE_NOTE_GMAIL] = {0xFFFFFF, 76, 54, 6},      /* paper wider than the coloured strokes */
+    [FACE_NOTE_OUTLOOK] = {0x0F78D4, 76, 54, 6},
+    [FACE_NOTE_SMS] = {0xFFFFFF, 64, 46, 16},       /* white bubble, blue typing dots */
+    [FACE_NOTE_WHATSAPP] = {0x25D366, 50, 50, 25},
+    [FACE_NOTE_TELEGRAM] = {0x2AABEE, 50, 50, 25},
+    [FACE_NOTE_INSTAGRAM] = {0xD62976, 56, 56, 16},  /* purple to orange gradient, see the scene */
+    [FACE_NOTE_MESSENGER] = {0x3D7BFF, 54, 46, 23},
+    [FACE_NOTE_FACEBOOK] = {0x1877F2, 48, 48, 12},
+    [FACE_NOTE_SIGNAL] = {0x3A76F0, 50, 50, 25},
+};
+static face_note_app_t s_napp;      /* requested by face_set_notify_app() for the next scene */
+static face_note_app_t s_nicon;     /* drawn in the running scene (GENERIC resolved per scene) */
+
+uint32_t face_note_app_color(face_note_app_t app)
+{
+    return app > FACE_NOTE_GENERIC && app < FACE_NOTE_COUNT && app != FACE_NOTE_GMAIL ? s_note_icons[app].eye : 0;
+}
+
+/* style of dot `k` of both eyes: size, fill (or a ring when border > 0) */
+static void note_dot_style(int k, int32_t size, uint32_t color, int32_t border)
+{
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *d = s_ndot[i * 3 + k];
+        lv_obj_set_size(d, size, size);
+        lv_obj_set_style_bg_color(d, lv_color_hex(color), 0);
+        lv_obj_set_style_bg_opa(d, border ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(d, lv_color_hex(color), 0);
+        lv_obj_set_style_border_width(d, border, 0);
+    }
+}
+
+/* show dot `k` of eye `i` at (dx, dy) from the eye centre */
+static void note_dot(int i, int k, int32_t dx, int32_t dy)
+{
+    lv_obj_t *d = s_ndot[i * 3 + k];
+    lv_obj_align(d, LV_ALIGN_CENTER, (i ? 1 : -1) * EYE_SPACING + dx, s_base_y + dy);
+    lv_obj_remove_flag(d, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* a pointed bubble tail: lines l..l+2 fan out from three base points (inside the bubble) to one
+ * tip, so the tail narrows to a point */
+static void note_tail(int l, const lv_point_precise_t base[3], lv_point_precise_t tip, int32_t ox, int32_t oy)
+{
+    for (int k = 0; k < 3; k++) {
+        const lv_point_precise_t seg2[2] = {base[k], tip};
+        note_line(l + k, seg2, 2, ox, oy);
+    }
+}
+
+/* the icon on eye `i` (0 left, 1 right) at time t of a mail / message scene */
+static void note_icon(int i, uint32_t t)
+{
+    const int32_t dir = i ? 1 : -1;
+    const int32_t ox = DISPLAY_CX + dir * EYE_SPACING, oy = DISPLAY_CY + s_base_y;
+    const int l = i * 4;
+    switch (s_nicon) {
+    case FACE_NOTE_GMAIL:
+    case FACE_NOTE_OUTLOOK: {
+        static const lv_point_precise_t bar_l[2] = {{-29, -19}, {-29, 18}}, bar_r[2] = {{29, -19}, {29, 18}};
+        static const lv_point_precise_t bar_b[2] = {{-24, 19}, {24, 19}};
+        static const lv_point_precise_t flap[3] = {{-29, -19}, {0, 3}, {29, -19}};
+        note_line(l, bar_l, 2, ox, oy);
+        note_line(l + 1, bar_r, 2, ox, oy);
+        note_line(l + 2, bar_b, 2, ox, oy);
+        note_line(l + 3, flap, 3, ox, oy);
+        if (s_nicon == FACE_NOTE_OUTLOOK && t >= 500) {
+            note_dot(i, 0, 0, 10);
+        }
+        break;
+    }
+    case FACE_NOTE_GENERIC:
+    case FACE_NOTE_SMS: {
+        /* chat bubble with a pointed tail (a fan of three strokes meeting at the tip, mirrored
+         * on the two sides); three dots "type" in each */
+        const lv_point_precise_t tail_a[2] = {{6 * dir, 18}, {25 * dir, 36}};
+        const lv_point_precise_t tail_b[2] = {{13 * dir, 18}, {25 * dir, 36}};
+        const lv_point_precise_t tail_c[2] = {{19 * dir, 18}, {25 * dir, 36}};
+        note_line(l, tail_a, 2, ox, oy);
+        note_line(l + 1, tail_b, 2, ox, oy);
+        note_line(l + 2, tail_c, 2, ox, oy);
+        for (int k = 0; k < 3 && t >= 500; k++) {
+            const float ph = sinf(6.2831853f * ((float)(t % 1100) / 1100.0f - 0.16f * k));
+            const int32_t dy = t >= 600 && ph > 0 ? (int32_t)(-6.0f * ph) : 0;
+            note_dot(i, k, (k - 1) * 16, 1 + dy);
+        }
+        break;
+    }
+    case FACE_NOTE_WHATSAPP: {
+        static const lv_point_precise_t base[3] = {{-6, 18}, {-12, 14}, {-17, 9}};
+        static const lv_point_precise_t body[4] = {{-9, -11}, {-9, -2}, {-2, 6}, {9, 10}};
+        note_tail(l, base, (lv_point_precise_t){-26, 27}, ox, oy);
+        note_line(l + 3, body, 4, ox, oy);
+        note_dot(i, 0, -8, -12);            /* the handset's ear and mouth pieces */
+        note_dot(i, 1, 10, 8);
+        break;
+    }
+    case FACE_NOTE_TELEGRAM: {
+        static const lv_point_precise_t wing[5] = {{-16, 1}, {14, -12}, {8, 13}, {-2, 5}, {-16, 1}};
+        static const lv_point_precise_t fold[3] = {{14, -12}, {-2, 5}, {-3, 12}};
+        note_line(l, wing, 5, ox, oy);
+        note_line(l + 1, fold, 3, ox, oy);
+        break;
+    }
+    case FACE_NOTE_INSTAGRAM: {
+        /* on the purple-to-orange square: a white camera outline (chamfered square in two
+         * halves), a lens ring and a flash dot */
+        static const lv_point_precise_t half_a[5] = {{-10, -17}, {10, -17}, {17, -10}, {17, 10}, {10, 17}};
+        static const lv_point_precise_t half_b[5] = {{10, 17}, {-10, 17}, {-17, 10}, {-17, -10}, {-10, -17}};
+        note_line(l, half_a, 5, ox, oy);
+        note_line(l + 1, half_b, 5, ox, oy);
+        note_dot(i, 0, 0, 0);
+        note_dot(i, 1, 10, -10);
+        break;
+    }
+    case FACE_NOTE_MESSENGER: {
+        static const lv_point_precise_t base[3] = {{-8, 16}, {-14, 12}, {-19, 8}};
+        static const lv_point_precise_t zig[4] = {{-14, 6}, {-4, -5}, {3, 3}, {14, -8}};
+        note_tail(l, base, (lv_point_precise_t){-23, 28}, ox, oy);
+        note_line(l + 3, zig, 4, ox, oy);
+        break;
+    }
+    case FACE_NOTE_FACEBOOK: {
+        static const lv_point_precise_t stem[4] = {{10, -14}, {5, -15}, {1, -11}, {1, 20}};
+        static const lv_point_precise_t bar[2] = {{-7, -1}, {9, -1}};
+        note_line(l, stem, 4, ox, oy);
+        note_line(l + 1, bar, 2, ox, oy);
+        break;
+    }
+    case FACE_NOTE_SIGNAL: {
+        static const lv_point_precise_t base[3] = {{-4, 10}, {-8, 7}, {-11, 3}};
+        note_tail(l, base, (lv_point_precise_t){-16, 17}, ox, oy);
+        if (t >= 400) {
+            note_dot(i, 0, 0, -1);
+        }
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 static void note_start(face_scene_t scene);
@@ -1257,62 +1411,34 @@ static void scene_frame(uint32_t t)
         s_blink = (t > 3150 && t < 3350) ? seg(t, 3150, 3250, 0, 1000) - seg(t, 3250, 3350, 0, 1000) : 0;
         break;
     }
-    case FACE_SCENE_NOTIFY_MAIL: {
-        /* the eyes morph into two white envelopes (red flap, blue / green / yellow edges),
-         * hop twice, then turn back into eyes */
-        const int32_t m = t < 300 ? seg(t, 0, 300, 0, 1000) : t < 3600 ? 1000 : seg(t, 3600, 4000, 1000, 0);
-        s_eye_w = w0 + (64 - w0) * m / 1000;
-        s_eye_h[0] = s_eye_h[1] = h0 + (46 - h0) * m / 1000;
-        s_gaze_x = s_gaze_y = 0;
-        s_base_y = y0 - pulse_at(t, 450, 450, 14) - pulse_at(t, 1500, 400, 9) - pulse_at(t, 2600, 400, 9);
-        note_eyes(st, 0xFFFFFF, m, 6);
-        if (t >= 300 && t < 3600) {
-            static const lv_point_precise_t bar_l[2] = {{-29, -19}, {-29, 18}}, bar_r[2] = {{29, -19}, {29, 18}};
-            static const lv_point_precise_t bar_b[2] = {{-24, 19}, {24, 19}};
-            static const lv_point_precise_t flap[3] = {{-29, -19}, {0, 3}, {29, -19}};
-            for (int i = 0; i < 2; i++) {
-                const int32_t ox = DISPLAY_CX + (i ? 1 : -1) * EYE_SPACING;
-                const int32_t oy = DISPLAY_CY + s_base_y;
-                note_line(i * 4, bar_l, 2, ox, oy);
-                note_line(i * 4 + 1, bar_r, 2, ox, oy);
-                note_line(i * 4 + 2, bar_b, 2, ox, oy);
-                note_line(i * 4 + 3, flap, 3, ox, oy);
-            }
-        } else {
-            note_hide_all();
-        }
-        note_caption(t, 500, 3600);
-        break;
-    }
+    case FACE_SCENE_NOTIFY_MAIL:
     case FACE_SCENE_NOTIFY_MESSAGE: {
-        /* the eyes morph into two chat bubbles with a tail; three dots "type" in each */
-        const int32_t m = t < 300 ? seg(t, 0, 300, 0, 1000) : t < 3800 ? 1000 : seg(t, 3800, 4200, 1000, 0);
-        s_eye_w = w0 + (64 - w0) * m / 1000;
-        s_eye_h[0] = s_eye_h[1] = h0 + (46 - h0) * m / 1000;
+        /* the eyes morph into two icons (envelope, chat bubble or the app's icon, see
+         * note_icon()), hop (mail: twice more, message: once more), then turn back into eyes */
+        const bool mail = s_scene == FACE_SCENE_NOTIFY_MAIL;
+        const uint32_t end = mail ? 3600 : 3800;
+        const note_icon_t *ic = &s_note_icons[s_nicon];
+        const int32_t m = t < 300 ? seg(t, 0, 300, 0, 1000) : t < end ? 1000 : seg(t, end, end + 400, 1000, 0);
+        s_eye_w = w0 + (ic->w - w0) * m / 1000;
+        s_eye_h[0] = s_eye_h[1] = h0 + (ic->h - h0) * m / 1000;
         s_gaze_x = s_gaze_y = 0;
-        s_base_y = y0 - pulse_at(t, 450, 450, 12) - pulse_at(t, 2700, 400, 8);
-        note_eyes(st, 0xFFFFFF, m, 16);
-        if (t >= 300 && t < 3800) {
-            static const lv_point_precise_t tail[2] = {{12, 17}, {22, 33}};
-            for (int i = 0; i < 2; i++) {
-                const int32_t dir = i ? 1 : -1;
-                const lv_point_precise_t rel[2] = {{tail[0].x * dir, tail[0].y}, {tail[1].x * dir, tail[1].y}};
-                note_line(i, rel, 2, DISPLAY_CX + dir * EYE_SPACING, DISPLAY_CY + s_base_y);
-                for (int k = 0; k < 3; k++) {
-                    /* typing: the dots jump one after the other */
-                    const float ph = sinf(6.2831853f * ((float)(t % 1100) / 1100.0f - 0.16f * k));
-                    const int32_t dy = t >= 600 && ph > 0 ? (int32_t)(-6.0f * ph) : 0;
-                    lv_obj_t *d = s_ndot[i * 3 + k];
-                    lv_obj_align(d, LV_ALIGN_CENTER, dir * EYE_SPACING + (k - 1) * 16, s_base_y + 1 + dy);
-                    if (t >= 500) {
-                        lv_obj_remove_flag(d, LV_OBJ_FLAG_HIDDEN);
-                    }
-                }
-            }
+        s_base_y = y0 - (mail ? pulse_at(t, 450, 450, 14) + pulse_at(t, 1500, 400, 9) + pulse_at(t, 2600, 400, 9)
+                              : pulse_at(t, 450, 450, 12) + pulse_at(t, 2700, 400, 8));
+        /* an unknown app: a bubble in the pet's own colour */
+        note_eyes(st, s_nicon == FACE_NOTE_GENERIC ? s_pet_color : ic->eye, m, ic->r);
+        const bool grad = s_nicon == FACE_NOTE_INSTAGRAM && t >= 300 && t < end;
+        for (int i = 0; i < 2; i++) {
+            lv_obj_set_style_bg_grad_color(s_eye[i], lv_color_hex(0xFEB14B), 0);   /* bottom: orange */
+            lv_obj_set_style_bg_color(s_eye[i], grad ? lv_color_hex(0x8A3AB9) : lv_obj_get_style_bg_color(s_eye[i], 0), 0);
+            lv_obj_set_style_bg_grad_dir(s_eye[i], grad ? LV_GRAD_DIR_VER : LV_GRAD_DIR_NONE, 0);
+        }
+        if (t >= 300 && t < end) {
+            note_icon(0, t);
+            note_icon(1, t);
         } else {
             note_hide_all();
         }
-        note_caption(t, 500, 3800);
+        note_caption(t, 500, end);
         break;
     }
     case FACE_SCENE_NOTIFY_CALL: {
@@ -1767,26 +1893,112 @@ void face_set_notify_text(const char *text)
     snprintf(s_ntext, sizeof(s_ntext), "%s", text ? text : "");
 }
 
+void face_set_notify_app(face_note_app_t app)
+{
+    s_napp = app < FACE_NOTE_COUNT ? app : FACE_NOTE_GENERIC;
+}
+
 /* restyle the pooled objects for a notification scene */
 static void note_start(face_scene_t scene)
 {
     lv_label_set_text_static(s_nlbl, s_ntext);     /* refresh after the text changed */
-    if (scene == FACE_SCENE_NOTIFY_MAIL) {
-        for (int i = 0; i < 2; i++) {
-            note_style(i * 4, 6, NOTE_GMAIL_BLUE);
-            note_style(i * 4 + 1, 6, NOTE_GMAIL_GREEN);
-            note_style(i * 4 + 2, 4, NOTE_GMAIL_YELLOW);
-            note_style(i * 4 + 3, 5, NOTE_GMAIL_RED);
-        }
-    } else if (scene == FACE_SCENE_NOTIFY_MESSAGE) {
-        note_style(0, 9, 0xFFFFFF);
-        note_style(1, 9, 0xFFFFFF);
-    } else {
-        note_style(0, 9, NOTE_CALL_GREEN);
-        note_style(1, 15, NOTE_CALL_GREEN);
-        note_style(2, 15, NOTE_CALL_GREEN);
+    note_dot_style(0, 8, NOTE_GMAIL_BLUE, 0);       /* the typing dots, unless an icon restyles them */
+    note_dot_style(1, 8, NOTE_GMAIL_BLUE, 0);
+    note_dot_style(2, 8, NOTE_GMAIL_BLUE, 0);
+    const face_note_app_t app = s_napp;
+    s_napp = FACE_NOTE_GENERIC;                     /* one-shot, like a scene started from elsewhere */
+    s_nicon = app;
+    if (s_nicon == FACE_NOTE_GENERIC && scene == FACE_SCENE_NOTIFY_MAIL) {
+        s_nicon = FACE_NOTE_GMAIL;
+    }
+    if (scene == FACE_SCENE_NOTIFY_CALL) {
+        /* the ringing handset, in the app's colour for a chat app's call */
+        const uint32_t c = face_note_app_color(app);
+        const uint32_t hc = c && app != FACE_NOTE_OUTLOOK ? c : NOTE_CALL_GREEN;
+        note_style(0, 9, hc);
+        note_style(1, 15, hc);
+        note_style(2, 15, hc);
         note_style(3, 4, 0xFFFFFF);
         note_style(4, 4, 0xFFFFFF);
+        return;
+    }
+    const uint32_t eye = s_nicon == FACE_NOTE_GENERIC ? s_pet_color : s_note_icons[s_nicon].eye;
+    for (int i = 0; i < 2; i++) {
+        const int l = i * 4;
+        switch (s_nicon) {
+        case FACE_NOTE_GMAIL:
+            note_style(l, 6, NOTE_GMAIL_BLUE);
+            note_style(l + 1, 6, NOTE_GMAIL_GREEN);
+            note_style(l + 2, 4, NOTE_GMAIL_YELLOW);
+            note_style(l + 3, 5, NOTE_GMAIL_RED);
+            break;
+        case FACE_NOTE_OUTLOOK:
+            note_style(l, 5, 0x7FC4F5);
+            note_style(l + 1, 5, 0x7FC4F5);
+            note_style(l + 2, 4, 0x7FC4F5);
+            note_style(l + 3, 5, 0xFFFFFF);
+            break;
+        case FACE_NOTE_GENERIC:
+        case FACE_NOTE_SMS:
+            note_style(l, 7, eye);
+            note_style(l + 1, 7, eye);
+            note_style(l + 2, 4, eye);
+            break;
+        case FACE_NOTE_WHATSAPP:
+            note_style(l, 7, eye);
+            note_style(l + 1, 7, eye);
+            note_style(l + 2, 4, eye);
+            note_style(l + 3, 6, 0xFFFFFF);
+            break;
+        case FACE_NOTE_TELEGRAM:
+            note_style(l, 4, 0xFFFFFF);
+            note_style(l + 1, 4, 0xFFFFFF);
+            break;
+        case FACE_NOTE_INSTAGRAM:
+            note_style(l, 4, 0xFFFFFF);
+            note_style(l + 1, 4, 0xFFFFFF);
+            break;
+        case FACE_NOTE_MESSENGER:
+            note_style(l, 7, eye);
+            note_style(l + 1, 7, eye);
+            note_style(l + 2, 4, eye);
+            note_style(l + 3, 5, 0xFFFFFF);
+            break;
+        case FACE_NOTE_FACEBOOK:
+            note_style(l, 6, 0xFFFFFF);
+            note_style(l + 1, 5, 0xFFFFFF);
+            break;
+        case FACE_NOTE_SIGNAL:
+            note_style(l, 5, 0xFFFFFF);
+            note_style(l + 1, 5, 0xFFFFFF);
+            note_style(l + 2, 3, 0xFFFFFF);
+            break;
+        default:
+            break;
+        }
+    }
+    switch (s_nicon) {
+    case FACE_NOTE_GENERIC:
+        note_dot_style(0, 8, 0xFFFFFF, 0);          /* white dots on the pet-coloured bubble */
+        note_dot_style(1, 8, 0xFFFFFF, 0);
+        note_dot_style(2, 8, 0xFFFFFF, 0);
+        break;
+    case FACE_NOTE_OUTLOOK:
+        note_dot_style(0, 14, 0xFFFFFF, 3);
+        break;
+    case FACE_NOTE_INSTAGRAM:
+        note_dot_style(0, 16, 0xFFFFFF, 4);
+        note_dot_style(1, 5, 0xFFFFFF, 0);
+        break;
+    case FACE_NOTE_SIGNAL:
+        note_dot_style(0, 30, 0xFFFFFF, 0);
+        break;
+    case FACE_NOTE_WHATSAPP:
+        note_dot_style(0, 10, 0xFFFFFF, 0);         /* handset ear and mouth */
+        note_dot_style(1, 10, 0xFFFFFF, 0);
+        break;
+    default:
+        break;
     }
 }
 

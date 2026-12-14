@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 fox (sleepy)</title>
+  <defs>
+    <linearGradient id="foxFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBA86A"/><stop offset="1" stop-color="#EE8A4C"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="134" cy="239" rx="88" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="tail">
+      <path d="M170,224 C222,232 240,196 230,160 C222,132 198,128 192,146 C204,162 206,190 172,198Z" fill="url(#foxFur)"/>
+      <path d="M230,160 C222,132 198,128 192,146 C200,150 216,152 230,160Z" fill="#FFF6EC"/>
+    </g>
+    <g id="body">
+      <ellipse cx="128" cy="194" rx="58" ry="42" fill="url(#foxFur)"/>
+      <ellipse cx="100" cy="230" rx="18" ry="10" fill="#6E5560"/>
+      <ellipse cx="156" cy="230" rx="18" ry="10" fill="#6E5560"/>
+    </g>
+    <g id="ears" fill="url(#foxFur)">
+      <path transform="rotate(-10 128 112)" d="M50,92 L58,22 Q60,16 66,20 L112,52Z"/>
+      <path transform="rotate(10 128 112)" d="M206,92 L198,22 Q196,16 190,20 L144,52Z"/>
+    </g>
+  </g>
+  <g id="ear-inner">
+    <path transform="rotate(-10 128 112)" d="M62,78 L66,34 L98,56Z" fill="#FFF6EC"/>
+    <path transform="rotate(10 128 112)" d="M194,78 L190,34 L158,56Z" fill="#FFF6EC"/>
+  </g>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path id="head" d="M128,44 C188,44 216,80 216,116 C216,140 209,156 198,166 L214,172 L192,181 C174,188 152,190 128,190 C104,190 82,188 64,181 L42,172 L58,166 C47,156 40,140 40,116 C40,80 68,44 128,44Z" fill="url(#foxFur)"/>
+  </g>
+  <path id="muzzle" d="M50,136 Q90,146 128,124 Q166,146 206,136 Q200,170 182,180 Q156,188 128,188 Q100,188 74,180 Q56,170 50,136Z" fill="#FFF6EC"/>
+  <g id="eyes"><path d="M84,115 Q97,125 110,115" fill="none" stroke="#3A2A35" stroke-width="5" stroke-linecap="round"/><path d="M146,115 Q159,125 172,115" fill="none" stroke="#3A2A35" stroke-width="5" stroke-linecap="round"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".55">
+    <ellipse cx="74" cy="148" rx="12" ry="7"/>
+    <ellipse cx="182" cy="148" rx="12" ry="7"/>
+  </g>
+  <path id="nose" d="M120,138 Q128,133 136,138 Q133,145 128,146 Q123,145 120,138Z" fill="#4A3B47" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M122,152 Q128,157 134,152" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"/>
+  <g id="paws" fill="#FFF6EC" stroke="#4A3B47" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="106" cy="208" rx="13" ry="15"/>
+    <ellipse cx="150" cy="208" rx="13" ry="15"/>
+  </g>
+  <g id="zzz" fill="none" stroke="#8C7BD8" stroke-linecap="round" stroke-linejoin="round"><path d="M220,36 h11 l-11,11 h11" stroke-width="3"/><path d="M230,6 h17 l-17,17 h17" stroke-width="4.2"/></g>
+</svg>
