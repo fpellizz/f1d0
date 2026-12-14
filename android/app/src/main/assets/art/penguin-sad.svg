@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 penguin (sad)</title>
+  <defs>
+    <linearGradient id="pengFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7486AE"/><stop offset="1" stop-color="#5F7098"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="128" cy="239" rx="78" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="feet" fill="#FFB65C">
+      <path d="M86,232 Q92,216 108,222 Q114,232 108,236 Q96,240 86,232Z"/>
+      <path d="M170,232 Q164,216 148,222 Q142,232 148,236 Q160,240 170,232Z"/>
+    </g>
+    <g id="flippers" fill="url(#pengFur)">
+      <path d="M76,176 Q50,190 54,214 Q74,212 86,196Z"/>
+      <path d="M180,176 Q206,190 202,214 Q182,212 170,196Z"/>
+    </g>
+    <ellipse id="body" cx="128" cy="192" rx="56" ry="42" fill="url(#pengFur)"/>
+    <ellipse id="belly" cx="128" cy="200" rx="38" ry="32" fill="#FFF6EC" stroke-width="4"/>
+    <path id="head" d="M128,40 C188,40 216,78 216,114 C216,160 180,184 128,184 C76,184 40,160 40,114 C40,78 68,40 128,40Z" fill="url(#pengFur)"/>
+  </g>
+  <path id="tuft" transform="rotate(-35 126 42)" d="M120,44 Q118,26 132,22 Q124,32 136,42Z" fill="#5F7098" stroke="#4A3B47" stroke-width="4" stroke-linejoin="round"/>
+  <path id="face-mask" d="M128,92 C140,70 184,70 192,104 C200,140 176,172 128,174 C80,172 56,140 64,104 C72,70 116,70 128,92Z" fill="#FFF6EC" stroke="#4A3B47" stroke-width="4" stroke-linejoin="round"/>
+  <g id="brows" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"><path d="M84,94 Q96,90 108,86"/><path d="M172,94 Q160,90 148,86"/></g><g id="eyes"><ellipse cx="97" cy="116" rx="13" ry="17" fill="#3A2A35"/><circle cx="102" cy="109" r="5.5" fill="#fff"/><circle cx="92" cy="124" r="2.2" fill="#fff"/><ellipse cx="159" cy="116" rx="13" ry="17" fill="#3A2A35"/><circle cx="164" cy="109" r="5.5" fill="#fff"/><circle cx="154" cy="124" r="2.2" fill="#fff"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".55">
+    <ellipse cx="80" cy="146" rx="12" ry="7"/>
+    <ellipse cx="176" cy="146" rx="12" ry="7"/>
+  </g>
+  
+  <path id="beak" d="M116,134 Q128,128 140,134 Q136,148 128,150 Q120,148 116,134Z" fill="#FFB65C" stroke="#4A3B47" stroke-width="4" stroke-linejoin="round"/><path id="mouth" d="M120,142 Q128,137 136,142" fill="none" stroke="#4A3B47" stroke-width="3" stroke-linecap="round"/>
+  <g id="tear" transform="translate(0 4)"><path d="M84,128 Q78,140 78,145 A7,7 0 0 0 92,145 Q92,140 84,128Z" fill="#8FD3FF" stroke="#4A3B47" stroke-width="2.5"/><ellipse cx="82" cy="144" rx="2" ry="3" fill="#fff"/></g>
+</svg>

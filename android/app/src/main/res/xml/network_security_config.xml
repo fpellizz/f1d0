@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  F1d0 boards speak plain HTTP on the home LAN (http://<name>.local, private IPs, 192.168.4.1 in
+  setup mode). Private hosts cannot be listed by pattern, so cleartext is allowed globally here and
+  the HTTP client must refuse cleartext towards public hosts (see architettura-android.md §3.3).
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

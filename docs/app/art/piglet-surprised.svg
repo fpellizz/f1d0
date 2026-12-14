@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 piglet (surprised)</title>
+  <defs>
+    <linearGradient id="pigSkin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBC6D0"/><stop offset="1" stop-color="#F3AEBD"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="130" cy="239" rx="82" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path id="tail" d="M184,204 Q206,206 204,192 Q202,180 192,186 Q186,194 198,198 Q214,200 218,186" fill="none"/>
+    <g id="body">
+      <ellipse cx="128" cy="194" rx="60" ry="42" fill="url(#pigSkin)"/>
+      <ellipse cx="128" cy="206" rx="32" ry="24" fill="#FFE3E8"/>
+      <ellipse cx="98" cy="230" rx="18" ry="10" fill="#E994A8"/>
+      <ellipse cx="158" cy="230" rx="18" ry="10" fill="#E994A8"/>
+    </g>
+    <ellipse id="head" cx="128" cy="114" rx="88" ry="72" fill="url(#pigSkin)"/>
+    <g id="ears" fill="url(#pigSkin)">
+      <path transform="translate(0 -5) rotate(8 80 68)" d="M52,74 L44,30 Q44,22 52,26 L98,52 Q82,58 74,80Z"/>
+      <path transform="translate(0 -5) rotate(-8 176 68)" d="M204,74 L212,30 Q212,22 204,26 L158,52 Q174,58 182,80Z"/>
+    </g>
+  </g>
+  <g id="ear-inner" fill="#EC9AAE">
+    <path transform="translate(0 -5) rotate(8 80 68)" d="M56,62 L52,36 L84,54 Q72,58 66,70Z"/>
+    <path transform="translate(0 -5) rotate(-8 176 68)" d="M200,62 L204,36 L172,54 Q184,58 190,70Z"/>
+  </g>
+  <g id="eyes"><ellipse cx="97" cy="106" rx="15" ry="19" fill="#3A2A35"/><circle cx="101" cy="100" r="6.5" fill="#fff"/><circle cx="91" cy="115" r="3" fill="#fff"/><ellipse cx="97" cy="106" rx="15" ry="19" fill="none" stroke="#fff" stroke-width="1.5" opacity=".35"/><ellipse cx="159" cy="106" rx="15" ry="19" fill="#3A2A35"/><circle cx="163" cy="100" r="6.5" fill="#fff"/><circle cx="153" cy="115" r="3" fill="#fff"/><ellipse cx="159" cy="106" rx="15" ry="19" fill="none" stroke="#fff" stroke-width="1.5" opacity=".35"/></g>
+  <g id="cheeks" fill="#FF8A9E" opacity=".55">
+    <ellipse cx="70" cy="140" rx="12" ry="7"/>
+    <ellipse cx="186" cy="140" rx="12" ry="7"/>
+  </g>
+  <g id="snout" stroke="#4A3B47" stroke-linejoin="round">
+    <ellipse cx="128" cy="140" rx="24" ry="16" fill="#F49AAE" stroke-width="4"/>
+    <ellipse cx="120" cy="140" rx="3.5" ry="6" fill="#4A3B47" stroke-width="0"/>
+    <ellipse cx="136" cy="140" rx="3.5" ry="6" fill="#4A3B47" stroke-width="0"/>
+  </g>
+  <ellipse id="mouth" cx="128" cy="169" rx="6" ry="8" fill="#E86A7E" stroke="#4A3B47" stroke-width="4"/>
+  <g id="paws" fill="url(#pigSkin)" stroke="#4A3B47" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="104" cy="206" rx="14" ry="16"/>
+    <ellipse cx="152" cy="206" rx="14" ry="16"/>
+  </g>
+  <g id="hooves" stroke="#4A3B47" stroke-width="3" stroke-linecap="round">
+    <path d="M104,214 L104,221"/><path d="M152,214 L152,221"/>
+  </g>
+  <g id="pop" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round"><path d="M14,100 L28,108"/><path d="M10,126 L26,128"/><path d="M242,100 L228,108"/><path d="M246,126 L230,128"/></g>
+</svg>

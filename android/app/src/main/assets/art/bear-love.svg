@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>F1d0 bear (love)</title>
+  <defs>
+    <linearGradient id="bearFur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C99A74"/><stop offset="1" stop-color="#B5835E"/>
+    </linearGradient>
+  </defs>
+  <ellipse id="shadow" cx="128" cy="239" rx="80" ry="10" fill="#4A3B47" opacity=".12"/>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <g id="body">
+      <ellipse cx="128" cy="194" rx="60" ry="42" fill="url(#bearFur)"/>
+      <ellipse cx="128" cy="206" rx="34" ry="26" fill="#F6E3CC"/>
+      <ellipse cx="98" cy="230" rx="20" ry="11" fill="url(#bearFur)"/>
+      <ellipse cx="158" cy="230" rx="20" ry="11" fill="url(#bearFur)"/>
+    </g>
+    <g id="ears" fill="url(#bearFur)">
+      <circle cx="62" cy="56" r="24"/>
+      <circle cx="194" cy="56" r="24"/>
+    </g>
+  </g>
+  <g id="ear-inner" fill="#F2C9B0">
+    <circle cx="64" cy="58" r="12"/><circle cx="192" cy="58" r="12"/>
+  </g>
+  <g stroke="#4A3B47" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <ellipse id="head" cx="128" cy="114" rx="88" ry="72" fill="url(#bearFur)"/>
+    <ellipse id="muzzle" cx="128" cy="146" rx="30" ry="22" fill="#F6E3CC" stroke-width="4"/>
+  </g>
+  <g id="eyes"><path d="M97.0,128.3 C74.0,113.8 82.5,96.8 97.0,107.0 C111.5,96.8 120.0,113.8 97.0,128.3 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/><ellipse cx="90" cy="107" rx="4" ry="3" fill="#fff" transform="rotate(-30 90 107)"/><path d="M159.0,128.3 C136.0,113.8 144.5,96.8 159.0,107.0 C173.5,96.8 182.0,113.8 159.0,128.3 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/><ellipse cx="152" cy="107" rx="4" ry="3" fill="#fff" transform="rotate(-30 152 107)"/></g>
+  <g id="cheeks" fill="#FF9BAA" opacity=".75">
+    <ellipse cx="72" cy="144" rx="12" ry="7"/>
+    <ellipse cx="184" cy="144" rx="12" ry="7"/>
+  </g>
+  <path id="nose" d="M119,135 Q128,129 137,135 Q134,143 128,144 Q122,143 119,135Z" fill="#4A3B47" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/>
+  <path id="mouth" d="M116,150 Q122,158 128,150 Q134,158 140,150" fill="none" stroke="#4A3B47" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="paws" fill="url(#bearFur)" stroke="#4A3B47" stroke-width="5" stroke-linejoin="round">
+    <ellipse cx="104" cy="206" rx="15" ry="17"/>
+    <ellipse cx="152" cy="206" rx="15" ry="17"/>
+  </g>
+  <g id="hearts"><path d="M22.0,97.1 C6.4,87.2 12.1,75.7 22.0,82.6 C31.9,75.7 37.6,87.2 22.0,97.1 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/><path d="M234.0,113.0 C221.3,105.0 226.0,95.6 234.0,101.2 C242.0,95.6 246.7,105.0 234.0,113.0 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/><path d="M230.0,32.1 C218.5,24.9 222.8,16.4 230.0,21.5 C237.2,16.4 241.5,24.9 230.0,32.1 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/><path d="M28.0,26.8 C18.3,20.8 21.9,13.6 28.0,17.9 C34.1,13.6 37.7,20.8 28.0,26.8 Z" fill="#FF5C8A" stroke="#4A3B47" stroke-width="3" stroke-linejoin="round"/></g>
+</svg>

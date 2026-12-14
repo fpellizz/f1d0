@@ -35,7 +35,8 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 - 🐱 **Pick its animal** for the web app (kitten, puppy, chick, koala, monkey, bunny, panda, hamster, fox, bear cub, penguin, piglet); the face follows the mood.
 - 👯 **Friends**: two or more F1d0 in the same room find each other over Bluetooth. Introduce them from the web app (Settings → Friends) and they greet each other when they meet (the first time with hearts and a rainbow, and a diary entry), keep each other company, and catch each other's yawns, sneezes, toots, hiccups, drinks and confetti parties.
 - 🏐 **Play together**: a double press on one pet invites its friends nearby to play too; from the web app you can throw a **ball** that bounces from one screen to the other (tell each pet on which side its friend sits).
-- 🔔 **Phone notifications**: mail, messages and incoming calls turn the eyes into envelopes, chat bubbles or a ringing handset (`POST /api/notify`, e.g. from an automation app on the phone). At night only the LED blinks; a button press silences it.
+- 🔔 **Phone notifications**: mail, messages and incoming calls turn the eyes into envelopes, chat bubbles or a ringing handset. Popular apps get their own evocative icon (WhatsApp, Telegram, Instagram, Messenger, Facebook, Signal, SMS, Gmail, Outlook: generic shapes in the app's colours, not the logos); unknown apps show a bubble in the pet's colour. Sent by the Android app over Bluetooth, or with `POST /api/notify` (e.g. from an automation app). At night only the LED blinks; a button press silences it.
+- 📲 **Android companion app** ([`android/`](android/README.md), APK in the releases tagged `app-vX.Y.Z`, updates itself from GitHub): dashboard with the pet, cuddles and games, moods, scenes, settings and notification forwarding. It talks to the board over a Bluetooth service for status, commands and phone notifications. Pairing starts from a QR code (on the display or from the web app), is confirmed by comparing a 6-digit code on the display with the BOOT button, and ends with a one-time proof of the QR secret; the app then gets a token that also works on the HTTP API (`X-F1d0-App`). Up to 2 apps.
 - 🌍 **Display language**: Italian or English on the device too.
 - 🩺 **Wi-Fi health check**: if the router stops answering pings the pet rejoins the network, and restarts if that does not help.
 - 🎨 **Pick its colour**: ten swatches or any custom colour (too dark ones are brightened); eyes, mouth, LED and the web app accent follow it.
@@ -165,7 +166,7 @@ If the home network is unreachable for 45 seconds, the setup AP opens again (the
 | Triple press | A surprise: one of its scenes at random (also the 🎲 Surprise button in the web app) |
 | Long press (0.7-5 s, on release) | Clock / weather screen |
 | Hold 5 s | Stats card (name, age, personality, needs, counters) |
-| Hold 10 s | QR codes (Wi-Fi setup, if the AP is active, then the web page); any press closes them |
+| Hold 10 s | QR codes (Wi-Fi setup, if the AP is active, then the web page, then the companion app pairing code, which opens a 3-minute pairing window); any press closes them |
 
 - **Phone via BLE**: web app, "Pair" (2-minute window); from the phone connect to `F1d0` with a BLE app (nRF Connect, LightBlue) and read the protected characteristic; the phone then asks to bond. After that the phone counts as "near" for 10 minutes after every sighting.
 - **Phone via Wi-Fi**: open the web app from the phone on your home network and tap "this is my phone".
@@ -177,9 +178,11 @@ If the home network is unreachable for 45 seconds, the setup AP opens again (the
 
 Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a cross-site form cannot add a custom header).
 
+A paired companion app may also send `X-F1d0-App: <token>` (32 hex characters, received over Bluetooth) on any `/api/*` request, `/api/notify` included: a valid token is accepted wherever the notify token is, a wrong one is refused with `403`, and requests without it work as before. The board is also advertised over mDNS as `_f1d0._tcp` (TXT `id`, `name`, `v`) so the app can find it.
+
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/status` | Current state (mood, needs, network, settings) |
+| GET | `/api/status` | Current state (mood, needs, network, settings; `app` = paired apps and pairing QR state) |
 | GET | `/api/version` | Firmware version and system info |
 | GET | `/api/diary` | Diary entries |
 | GET | `/api/scan` | Wi-Fi scan |
@@ -190,9 +193,10 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | POST | `/api/mood` | Force a mood |
 | POST | `/api/info` | Show the info screen |
 | POST | `/api/act` | Care actions (pet, play, scenes) |
-| POST | `/api/config` | Display, LED, night window, location, timezone, network, display language (`lang=it\|en`) |
+| POST | `/api/config` | Display, LED, night window, location, timezone, network, display language (`lang=it\|en`), pet gender (`sex=m\|f`, empty = unset) |
 | POST | `/api/ble` | BLE pairing window |
 | POST | `/api/phone` | Register the requesting phone for Wi-Fi presence |
+| GET / POST | `/api/app` | Paired companion apps / show the pairing QR (`action=pair`, 3-minute window), unpair (`action=remove&i=<n>`, also deletes its Bluetooth bond) |
 
 ## Project layout
 
@@ -215,13 +219,16 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | `firmware/main/net.c`, `captive_dns.c` | Wi-Fi station/AP, SNTP, mDNS, captive DNS |
 | `firmware/main/web.c`, `web/index.html` | HTTP server and the single-page web app |
 | `firmware/main/weather.c` | Open-Meteo client |
-| `firmware/main/ble_presence.c`, `phone_wifi.c` | Phone presence (BLE, Wi-Fi ARP) |
+| `firmware/main/ble_presence.c`, `phone_wifi.c` | Phone presence (BLE, Wi-Fi ARP), BLE advertising and pairing |
+| `firmware/main/ble_app.c` | Companion app GATT service, QR pairing, app tokens |
 | `firmware/main/friends.c`, `ball.c` | Friends beacon, play together, ball game |
 | `firmware/main/notify.c` | Phone notifications queue |
 | `firmware/main/netwatch.c` | Wi-Fi health check |
 | `firmware/main/radar.c` | HLK-LD2410C driver (disabled by default) |
 | `firmware/partitions.csv` | Partition table (8 MB) |
 | `firmware/partitions-4mb.csv`, `firmware/sdkconfig.defaults.4mb` | 4 MB variant: partition table and size-trimming overlay |
+| `android/` | Android companion app (Kotlin, Jetpack Compose): see [android/README.md](android/README.md) |
+| `docs/app/` | App UX, architecture and Bluetooth protocol notes, mockup and illustrations |
 | `docs/` | Wiring diagram, battery notes and images |
 
 ## Roadmap
@@ -231,7 +238,7 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 - [ ] Battery power with a level indicator ([design notes](docs/battery.md))
 - [x] More scenes: a bubble, peeking at the button, a cuckoo when the phone arrives
 - [x] Friends: play together, a ball passing from one screen to the other
-- [ ] Android companion app (Bluetooth notifications, QR pairing)
+- [x] Android companion app (Bluetooth notifications, QR pairing)
 
 ## Notes and limitations
 

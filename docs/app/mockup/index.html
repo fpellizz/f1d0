@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F1d0 — mockup app Android</title>
+<style>
+/* ---------- Tokens ("cuscino" design) ---------- */
+:root{
+  --bg:#FFF1F6;          /* latte di fragola */
+  --surface:#FFFFFF;
+  --ink:#34214A;         /* prugna scura, niente nero */
+  --ink-2:#6E5A84;
+  --line:#EADCF0;
+  --pet:#B15CFF;         /* colore del cucciolo (cambia col cucciolo) */
+  --pet-deep:#7A35C8;    /* testo/pulsanti pieni: contrasto AA su bianco */
+  --pet-soft:#F1E6FF;
+  --energy:#1FA67A; --energy-soft:#D9F6EA;
+  --love:#E8436A;   --love-soft:#FFE0E8;
+  --fun:#C98A00;    --fun-soft:#FFF1C7;
+  --danger:#C62F45;
+  --font:"Nunito","Quicksand",ui-rounded,"SF Pro Rounded","Varela Round",system-ui,sans-serif;
+  --r-cushion:44px 52px 48px 56px / 50px 44px 56px 46px; /* forma "morbida", non un rettangolo */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--ink);background:#E9E1F0;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:28px 20px;min-height:100vh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--pet-deep);outline-offset:3px;border-radius:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- Pannello di revisione (fuori dal telefono) ---------- */
+.review{width:260px;font-size:14px;color:#4a3a5c;position:sticky;top:28px}
+.review h1{font-size:22px;font-weight:900;letter-spacing:-.01em;margin-bottom:4px}
+.review p{line-height:1.45;margin-bottom:14px}
+.review h2{font-size:14px;font-weight:800;margin:16px 0 6px}
+.review button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:10px;font-weight:700;font-size:13.5px}
+.review button:hover{background:#fff}
+.review label{display:flex;gap:8px;align-items:center;padding:6px 10px;font-weight:700;font-size:13.5px;cursor:pointer}
+@media (max-width:760px){.review{display:none}body{padding:0;background:var(--bg)}}
+
+/* ---------- Telefono ---------- */
+.phone{width:390px;height:844px;border-radius:54px;background:#20152d;padding:10px;box-shadow:0 30px 60px -20px rgba(52,33,74,.45);flex:none}
+@media (max-width:760px){.phone{width:100vw;height:100vh;border-radius:0;padding:0}}
+.screen-wrap{position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;background:var(--bg)}
+@media (max-width:760px){.screen-wrap{border-radius:0}}
+.statusbar{position:absolute;top:0;left:0;right:0;height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:13px;font-weight:800;z-index:30;pointer-events:none}
+.statusbar .dots{display:flex;gap:5px;align-items:center}
+.statusbar svg{width:16px;height:16px}
+
+.screen{position:absolute;inset:0;padding:44px 0 0;overflow-y:auto;overflow-x:hidden;background:var(--bg);transform:translateX(100%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.on{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.screen.left{transform:translateX(-30%);visibility:hidden}
+.pad{padding:0 20px 32px}
+
+/* App bar */
+.appbar{display:flex;align-items:center;gap:6px;padding:6px 12px 8px;position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 75%,transparent)}
+.appbar h2{font-size:22px;font-weight:900;flex:1;letter-spacing:-.01em}
+.icon-btn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.icon-btn:hover{background:rgba(122,53,200,.08)}
+.icon-btn svg{width:24px;height:24px}
+svg.i{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Dashboard ---------- */
+.switcher{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px 0 6px;border-radius:24px;background:var(--surface);font-weight:900;font-size:17px;box-shadow:0 2px 0 var(--line)}
+.switcher .mini{width:36px;height:36px;border-radius:50%;background:var(--pet-soft);overflow:hidden}
+.switcher .mini img{width:100%;height:100%}
+.switcher svg{width:18px;height:18px}
+
+.hero{position:relative;margin:2px 20px 0;padding:12px 16px 16px;border-radius:var(--r-cushion);background:radial-gradient(120% 90% at 50% 20%,#fff 0%,var(--pet-soft) 70%);box-shadow:0 10px 0 -2px color-mix(in srgb,var(--pet) 22%,transparent)}
+.hero::after{content:"";position:absolute;inset:9px;border:2.5px dashed color-mix(in srgb,var(--pet) 38%,transparent);border-radius:inherit;pointer-events:none} /* cucitura del peluche */
+.portrait{display:block;width:172px;height:172px;margin:0 auto -4px;position:relative;z-index:1}
+.portrait img{width:100%;height:100%;object-fit:contain;transition:transform .35s}
+.portrait.bounce img{animation:squish .6s}
+@keyframes squish{0%{transform:scale(1)}30%{transform:scale(1.08,.92)}60%{transform:scale(.96,1.05)}100%{transform:scale(1)}}
+.portrait .breath{animation:breathe 4.5s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateY(-3px) scale(1.01)}}
+.hero-name{text-align:center;position:relative;z-index:1}
+.hero-name h1{font-size:36px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.hero-name .sub{color:var(--ink-2);font-weight:700;font-size:15px;margin-top:4px}
+.chips{display:flex;justify-content:center;gap:8px;margin-top:10px;flex-wrap:wrap;position:relative;z-index:1}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;background:var(--surface);font-weight:800;font-size:13.5px}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--energy)}
+.chip.off .dot{background:#B7A9C4}
+.chip svg{width:16px;height:16px}
+
+.needs{margin:16px 20px 0;display:grid;gap:10px}
+.need{display:grid;grid-template-columns:30px 92px 1fr 40px;align-items:center;gap:8px;font-weight:800;font-size:15px}
+.need .ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.need .ico svg{width:18px;height:18px}
+.bar{height:16px;border-radius:9px;background:var(--surface);overflow:hidden;box-shadow:inset 0 0 0 2px var(--line)}
+.bar>i{display:block;height:100%;border-radius:9px;position:relative;transition:width .6s cubic-bezier(.3,1.4,.5,1)}
+.bar>i::after{content:"";position:absolute;left:6px;right:6px;top:3px;height:4px;border-radius:2px;background:rgba(255,255,255,.45)} /* riflesso gelatina */
+.need .val{text-align:right;color:var(--ink-2);font-size:14px}
+.n-energy .ico{background:var(--energy-soft);color:var(--energy)} .n-energy .bar>i{background:var(--energy)}
+.n-love .ico{background:var(--love-soft);color:var(--love)}   .n-love .bar>i{background:var(--love)}
+.n-fun .ico{background:var(--fun-soft);color:var(--fun)}      .n-fun .bar>i{background:#F5B800}
+
+.diary-peek{margin:18px 20px 0;display:flex;gap:12px;align-items:center;width:calc(100% - 40px);text-align:left;padding:12px 14px;border-radius:20px;background:var(--surface);min-height:56px}
+.diary-peek .q{font-size:14.5px;font-weight:700;line-height:1.35;flex:1}
+.diary-peek .q small{display:block;color:var(--ink-2);font-weight:700;font-size:12.5px}
+.diary-peek svg{width:22px;height:22px;flex:none;color:var(--pet-deep)}
+
+.big3{margin:18px 20px 24px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cushion{position:relative;min-height:112px;padding:16px;border-radius:30px 34px 28px 36px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:900;font-size:18px;line-height:1.15;transition:transform .15s}
+.cushion:active{transform:scale(.96)}
+.cushion svg{width:40px;height:40px}
+.cushion small{display:block;font-weight:700;font-size:12.5px;opacity:.8;margin-top:2px}
+.cushion.play{grid-column:1/-1;min-height:96px;flex-direction:row;align-items:center;justify-content:flex-start;gap:16px;background:var(--pet-deep);color:#fff}
+.cushion.play svg{width:56px;height:56px}
+.cushion.mood{background:#FFE3EC;color:#8E1F45}
+.cushion.anim{background:#DDF3FF;color:#0F5676}
+
+/* ---------- Kebab menu ---------- */
+.scrim{position:absolute;inset:0;background:rgba(52,33,74,.28);opacity:0;visibility:hidden;transition:.2s;z-index:40}
+.scrim.on{opacity:1;visibility:visible}
+.menu{position:absolute;top:96px;right:14px;width:230px;background:var(--surface);border-radius:22px;padding:8px;z-index:41;box-shadow:0 18px 40px -12px rgba(52,33,74,.4);transform-origin:top right;transform:scale(.85);opacity:0;visibility:hidden;transition:.18s}
+.menu.on{transform:none;opacity:1;visibility:visible}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;height:52px;padding:0 14px;border-radius:14px;font-weight:800;font-size:16px}
+.menu button:hover{background:var(--pet-soft)}
+.menu svg{width:22px;height:22px;color:var(--pet-deep)}
+
+/* bottom sheet (cambio cucciolo) */
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:32px 32px 0 0;padding:10px 20px 28px;z-index:41;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.sheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h3{font-size:19px;font-weight:900;margin-bottom:10px}
+.pet-row{display:flex;align-items:center;gap:14px;width:100%;padding:10px;border-radius:20px;text-align:left;min-height:72px}
+.pet-row:hover,.pet-row.cur{background:var(--pet-soft)}
+.pet-row .av{width:56px;height:56px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--c,var(--pet));overflow:hidden;flex:none}
+.pet-row .av img{width:100%;height:100%}
+.pet-row b{font-size:17px;font-weight:900;display:block}
+.pet-row span{font-size:13.5px;color:var(--ink-2);font-weight:700}
+.pet-row .add{width:56px;height:56px;border-radius:50%;border:2.5px dashed var(--pet);display:grid;place-items:center;color:var(--pet-deep)}
+
+/* ---------- Componenti sezioni ---------- */
+.lead{color:var(--ink-2);font-weight:700;font-size:15px;line-height:1.45;margin:2px 4px 16px}
+.card{background:var(--surface);border-radius:26px;padding:18px;margin-bottom:14px}
+.card h3{font-size:17px;font-weight:900;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card h3 svg{width:20px;height:20px;color:var(--pet-deep)}
+.note{font-size:13.5px;color:var(--ink-2);font-weight:600;line-height:1.45;margin-top:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:24px;font-weight:900;font-size:15.5px;background:var(--pet-soft);color:var(--pet-deep)}
+.btn.pri{background:var(--pet-deep);color:#fff}
+.btn.wide{width:100%}
+.btn.danger{background:#FFE4E8;color:var(--danger)}
+.btn svg{width:20px;height:20px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>.btn{flex:1}
+
+/* Gioca/Coccole */
+.stage{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.stage .portrait{width:120px;height:120px;margin:0}
+.stage .bubble{flex:1;background:var(--surface);border-radius:22px 22px 22px 6px;padding:12px 14px;font-weight:800;font-size:15px;line-height:1.35;position:relative}
+.pet-btn{width:100%;min-height:120px;border-radius:var(--r-cushion);background:var(--love);color:#fff;display:flex;align-items:center;gap:16px;padding:18px 22px;font-size:24px;font-weight:900;text-align:left;margin-bottom:12px;position:relative;overflow:hidden}
+.pet-btn svg{width:64px;height:64px;flex:none}
+.pet-btn small{display:block;font-size:13.5px;font-weight:700;opacity:.9}
+.pet-btn .hearts{position:absolute;inset:0;pointer-events:none}
+.pet-btn .hearts i{position:absolute;bottom:10px;width:18px;height:18px;opacity:0}
+.pet-btn.fx .hearts i{animation:float 1.2s ease-out forwards}
+@keyframes float{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateY(-90px) scale(1.2)}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.tile{min-height:104px;border-radius:26px;background:var(--surface);padding:14px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:900;font-size:16.5px;transition:transform .15s}
+.tile:active{transform:scale(.96)}
+.tile svg{width:36px;height:36px;color:var(--pet-deep)}
+.tile small{display:block;font-weight:700;font-size:12.5px;color:var(--ink-2)}
+.tile[disabled]{opacity:.5}
+
+/* Stati d'animo */
+.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.mood-c{border-radius:24px;background:var(--surface);padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;font-size:13.5px;min-height:112px;box-shadow:inset 0 0 0 3px transparent;transition:box-shadow .15s,transform .15s}
+.mood-c img{width:76px;height:76px}
+.mood-c[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--pet-deep);background:var(--pet-soft)}
+.mood-c:active{transform:scale(.95)}
+.seg{display:flex;background:var(--surface);border-radius:24px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:44px;border-radius:20px;font-weight:800;font-size:14px;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--pet-deep);color:#fff}
+
+/* Animazioni */
+.group-t{font-size:15px;font-weight:900;margin:18px 4px 8px;color:var(--ink-2)}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.scene{min-height:96px;border-radius:22px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:13px;text-align:center;padding:8px 4px;line-height:1.15}
+.scene svg{width:34px;height:34px;color:var(--pet-deep)}
+.scene:active{transform:scale(.95)}
+.scene.playing{background:var(--pet-deep);color:#fff}.scene.playing svg{color:#fff}
+.surprise{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;border-radius:24px;padding:12px 18px;background:#FFF1C7;color:#6B4A00;font-weight:900;font-size:17px;text-align:left}
+.surprise svg{width:40px;height:40px}
+
+/* Liste impostazioni */
+.list{background:var(--surface);border-radius:26px;overflow:hidden;margin-bottom:14px}
+.li{display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 18px;width:100%;text-align:left;border-top:1.5px solid var(--line)}
+.li:first-child{border-top:0}
+.li .t{flex:1;font-weight:800;font-size:15.5px}
+.li .t small{display:block;font-weight:700;font-size:13px;color:var(--ink-2);margin-top:1px}
+.li>svg{width:22px;height:22px;color:var(--pet-deep);flex:none}
+.li .chev{width:18px;height:18px;color:var(--ink-2)}
+.switch{width:52px;height:32px;border-radius:16px;background:#D9CDE4;position:relative;flex:none;transition:.2s}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.switch[aria-checked=true]{background:var(--pet-deep)}
+.switch[aria-checked=true]::after{left:24px}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-weight:800;font-size:13.5px;color:var(--ink-2);margin:0 4px 5px}
+.field input,.field select{width:100%;height:52px;border-radius:18px;border:2px solid var(--line);padding:0 16px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:#fff}
+input[type=range]{width:100%;accent-color:var(--pet-deep);height:32px}
+.animals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.animal{border-radius:18px;padding:4px;background:var(--bg);font-size:11.5px;font-weight:800;display:flex;flex-direction:column;align-items:center;min-height:84px}
+.animal img{width:56px;height:56px}
+.animal[aria-pressed=true]{background:var(--pet-soft);box-shadow:inset 0 0 0 3px var(--pet-deep)}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.sw{width:48px;height:48px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(52,33,74,.14)}
+.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}
+.sw.custom{background:conic-gradient(#ff5a5f,#ffd23f,#3de0a0,#4f8cff,#b15cff,#ff5a5f)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14.5px}
+.kv dt{color:var(--ink-2);font-weight:700}
+.kv dd{font-weight:800;text-align:right}
+.friend{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1.5px solid var(--line)}
+.friend:first-of-type{border-top:0}
+.friend .av{width:52px;height:52px;border-radius:50%;background:var(--bg);overflow:hidden;flex:none}
+.friend .av img{width:100%;height:100%}
+.friend .t{flex:1;font-weight:900;font-size:15.5px}
+.friend .t small{display:block;color:var(--ink-2);font-weight:700;font-size:12.5px}
+.side{display:flex;border-radius:16px;background:var(--bg);padding:3px}
+.side button{width:44px;height:40px;border-radius:13px;display:grid;place-items:center}
+.side button svg{width:20px;height:20px}
+.side button[aria-pressed=true]{background:var(--pet-deep);color:#fff}
+.app-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:15px;flex:none}
+
+/* Ricordi */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:var(--surface);border-radius:22px;padding:12px 8px;text-align:center}
+.stat b{display:block;font-size:26px;font-weight:900;color:var(--pet-deep);line-height:1.1}
+.stat span{font-size:12.5px;font-weight:800;color:var(--ink-2)}
+.trait{display:grid;grid-template-columns:96px 1fr 96px;gap:8px;align-items:center;font-size:12.5px;font-weight:800;color:var(--ink-2);margin:8px 0}
+.trait .r{text-align:right}
+.trait .track{height:10px;border-radius:5px;background:var(--bg);position:relative}
+.trait .track i{position:absolute;top:-4px;width:18px;height:18px;border-radius:50%;background:var(--pet-deep);border:3px solid #fff;transform:translateX(-50%)}
+.diary li{list-style:none;display:grid;grid-template-columns:62px 1fr;gap:10px;padding:10px 0;border-top:1.5px solid var(--line);font-size:14.5px;font-weight:700;line-height:1.35}
+.diary li:first-child{border-top:0}
+.diary time{color:var(--ink-2);font-size:12.5px;font-weight:800}
+.diary li.ms{color:var(--pet-deep);font-weight:900}
+
+/* Onboarding */
+.ob{display:flex;flex-direction:column;height:100%;padding:24px 24px 28px}
+.ob .art{flex:1;display:grid;place-items:center}
+.ob h1{font-size:34px;font-weight:900;line-height:1.05;letter-spacing:-.02em;margin-bottom:10px}
+.ob p{font-size:16px;font-weight:700;color:var(--ink-2);line-height:1.45;margin-bottom:22px}
+.steps{display:flex;gap:6px;margin-bottom:18px}
+.steps i{height:6px;flex:1;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--pet-deep)}
+.parade{position:relative;width:300px;height:300px}
+.parade img{position:absolute;width:120px;height:120px}
+.viewfinder{width:280px;height:280px;border-radius:40px;background:#2a1d38;position:relative;overflow:hidden;display:grid;place-items:center}
+.viewfinder .board{width:150px;height:200px;border-radius:18px;background:#111;border:6px solid #3a3a3a;display:grid;place-items:center}
+.viewfinder .board svg{width:110px;height:110px}
+.viewfinder .corner{position:absolute;width:56px;height:56px;border:5px solid #fff;border-radius:6px}
+.viewfinder .c1{top:26px;left:26px;border-right:0;border-bottom:0;border-radius:18px 0 0 0}
+.viewfinder .c2{top:26px;right:26px;border-left:0;border-bottom:0;border-radius:0 18px 0 0}
+.viewfinder .c3{bottom:26px;left:26px;border-right:0;border-top:0;border-radius:0 0 0 18px}
+.viewfinder .c4{bottom:26px;right:26px;border-left:0;border-top:0;border-radius:0 0 18px 0}
+.viewfinder .scan{position:absolute;left:30px;right:30px;height:3px;background:#c99bff;box-shadow:0 0 14px #c99bff;animation:scan 2.2s ease-in-out infinite}
+@keyframes scan{0%,100%{top:40px}50%{top:236px}}
+.perm{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border-radius:24px;padding:16px;margin-bottom:12px}
+.perm>svg{width:28px;height:28px;color:var(--pet-deep);flex:none;margin-top:2px}
+.perm b{font-size:16px;font-weight:900}
+.perm p{font-size:13.5px;margin:2px 0 10px}
+.perm .btn{min-height:44px;font-size:14px}
+.perm .ok{display:inline-flex;align-items:center;gap:6px;color:var(--energy);font-weight:900;font-size:14px;min-height:44px}
+
+/* Stati: offline / errore / toast */
+.banner{margin:0 20px 10px;padding:12px 14px;border-radius:20px;background:#FFF1C7;color:#5E4300;font-weight:800;font-size:14px;display:flex;gap:10px;align-items:center}
+.banner svg{width:22px;height:22px;flex:none}
+.banner .btn{min-height:40px;padding:0 14px;font-size:13.5px;background:#fff;color:#5E4300;margin-left:auto}
+.offline .needs,.offline .big3,.offline .diary-peek{filter:grayscale(.8);opacity:.55;pointer-events:none}
+.offline .portrait img{filter:grayscale(.6) brightness(1.05)}
+.toast{position:absolute;left:50%;bottom:28px;transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:22px;font-weight:800;font-size:14.5px;opacity:0;transition:.25s;z-index:60;max-width:330px;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.empty{text-align:center;padding:10px 8px}
+.empty img{width:110px;height:110px;opacity:.85}
+.empty p{font-weight:700;color:var(--ink-2);font-size:14px;line-height:1.4;margin:6px 0 12px}
+</style>
+</head>
+<body>
+
+<!-- ======= Pannello per chi rivede il mockup (non fa parte dell'app) ======= -->
+<aside class="review" aria-label="Navigazione del mockup">
+  <h1>F1d0 · app</h1>
+  <p>Prototipo cliccabile. Il telefono funziona da solo; qui sotto le scorciatoie per saltare tra le schermate e provare gli stati.</p>
+  <h2>Primo avvio</h2>
+  <button onclick="go('ob-welcome',true)">Benvenuto</button>
+  <button onclick="go('ob-scan',true)">Scansione QR</button>
+  <button onclick="go('ob-found',true)">Trovato Luna</button>
+  <button onclick="go('ob-perms',true)">Permessi</button>
+  <button onclick="go('ob-done',true)">Fatto</button>
+  <h2>App</h2>
+  <button onclick="go('dash',true)">Dashboard</button>
+  <button onclick="go('play',true)">Gioca e coccole</button>
+  <button onclick="go('moods',true)">Stati d'animo</button>
+  <button onclick="go('anims',true)">Animazioni</button>
+  <button onclick="go('memories',true)">Ricordi</button>
+  <button onclick="go('settings',true)">Impostazioni</button>
+  <button onclick="go('info',true)">Info</button>
+  <button onclick="go('user',true)">Utente</button>
+  <h2>Stati</h2>
+  <label><input type="checkbox" id="tg-off" onchange="setOffline(this.checked)"> F1d0 non raggiungibile</label>
+  <label><input type="checkbox" id="tg-nofr" onchange="renderFriends(this.checked)"> Nessun amico vicino</label>
+  <button onclick="openSheet()">Cambia cucciolo</button>
+</aside>
+
+<div class="phone">
+<div class="screen-wrap" id="wrap">
+  <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="dots">
+    <svg viewBox="0 0 24 24" class="i"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>
+    <svg viewBox="0 0 24 24" class="i"><rect x="3" y="7" width="16" height="10" rx="3"/><path d="M21 11v2"/><rect x="5" y="9" width="10" height="6" rx="1.5" fill="currentColor" stroke="none"/></svg></span></div>
+
+<!-- ======================= ONBOARDING ======================= -->
+<section class="screen" id="ob-welcome" aria-label="Benvenuto">
+  <div class="ob">
+    <div class="steps" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    <div class="art"><div class="parade" id="parade" aria-hidden="true"></div></div>
+    <h1>Ciao! Qui vive il tuo F1d0.</h1>
+    <p>Da questa app lo accudisci, giochi con lui e scegli cosa fargli fare, anche quando non sei alla scrivania.</p>
+    <button class="btn pri wide" onclick="go('ob-scan')">Inizia</button>
+  </div>
+</section>
+
+<section class="screen" id="ob-scan" aria-label="Scansiona il QR">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2></h2></div>
+  <div class="ob" style="height:auto;padding-top:0">
+    <div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+    <h1>Inquadra il QR del tuo F1d0</h1>
+    <p>Sulla scheda tieni premuto il tasto per 10 secondi: compare il QR. Se F1d0 è appena uscito dalla scatola, il QR gira da solo.</p>
+    <div class="art" style="margin-bottom:22px"><div class="viewfinder" role="img" aria-label="Fotocamera: inquadra il QR sul display">
+      <div class="board"><svg viewBox="0 0 21 21" shape-rendering="crispEdges" id="qr"></svg></div>
+      <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i><i class="scan"></i></div></div>
+    <button class="btn pri wide" onclick="go('ob-found')">Simula lettura del QR</button>
+    <button class="btn wide" style="margin-top:10px;background:transparent" onclick="toast('Inserisci l\'indirizzo, es. luna.local')">Non riesco a inquadrarlo</button>
+  </div>
+</section>
+
+<section class="screen" id="ob-found" aria-label="F1d0 trovato">
+  <div class="ob">
+    <div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+    <div class="art"><div class="hero" style="margin:0;width:300px"><div class="portrait bounce"><img data-pet="luna" data-mood="surprised" alt="Luna, gatta viola, sorpresa"></div>
+      <div class="hero-name"><h1>Luna</h1><div class="sub">Gatta · giovane · insieme da 12 giorni</div></div></div></div>
+    <h1>Ho trovato Luna!</h1>
+    <p>Per confermare che è proprio lei, <b>premi a lungo il tasto</b> sulla scheda quando sul display compare il tuo telefono.</p>
+    <button class="btn pri wide" onclick="toast('Luna ha confermato con il tasto');setTimeout(()=>go('ob-perms'),700)">Associa Luna</button>
+  </div>
+</section>
+
+<section class="screen" id="ob-perms" aria-label="Permessi">
+  <div class="ob" style="height:auto">
+    <div class="steps" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    <h1>Due permessi, poi si gioca</h1>
+    <p>Puoi cambiarli quando vuoi da Utente.</p>
+    <div class="perm"><svg class="i" viewBox="0 0 24 24"><use href="#i-bt"/></svg><div><b>Dispositivi nelle vicinanze</b>
+      <p>Così Luna si accorge quando arrivi e ti saluta.</p>
+      <button class="btn pri" onclick="grant(this)">Consenti</button></div></div>
+    <div class="perm"><svg class="i" viewBox="0 0 24 24"><use href="#i-bell"/></svg><div><b>Accesso alle notifiche</b>
+      <p>Luna ti avvisa sul display di mail, messaggi e chiamate. Scegli tu da quali app; il testo dei messaggi non lascia il telefono.</p>
+      <button class="btn pri" onclick="grant(this)">Consenti</button></div></div>
+    <button class="btn wide" style="margin-top:6px" onclick="go('ob-done')">Avanti</button>
+  </div>
+</section>
+
+<section class="screen" id="ob-done" aria-label="Fatto">
+  <div class="ob">
+    <div class="art"><div class="portrait" style="width:240px;height:240px"><img class="breath" data-pet="luna" data-mood="love" alt="Luna con gli occhi a cuore"></div></div>
+    <h1>Luna è di casa.</h1>
+    <p>Sulla scheda è partito l'arcobaleno. Da adesso la trovi sempre qui.</p>
+    <button class="btn pri wide" onclick="go('dash',true)">Vai da Luna</button>
+  </div>
+</section>
+
+<!-- ======================= DASHBOARD ======================= -->
+<section class="screen" id="dash" aria-label="Dashboard">
+  <div class="appbar">
+    <button class="switcher" onclick="openSheet()" aria-label="Cambia F1d0, ora Luna"><span class="mini"><img data-pet="cur" data-mood="idle" alt=""></span><span id="sw-name">Luna</span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    <span style="flex:1"></span>
+    <button class="icon-btn" aria-label="Menu: impostazioni, info, utente" aria-haspopup="menu" onclick="openMenu()"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
+  </div>
+  <div id="off-banner" class="banner" hidden><svg class="i" viewBox="0 0 24 24"><use href="#i-wifi-off"/></svg><span>Figaro non risponde da 2 h. È acceso e sul Wi-Fi?</span><button class="btn" onclick="toast('Riprovo…')">Riprova</button></div>
+  <div id="dash-body">
+    <div class="hero">
+      <button class="portrait" id="dash-portrait" aria-label="Accarezza" onclick="caress()"><img class="breath" data-pet="cur" data-mood="cur" alt=""></button>
+      <div class="hero-name"><h1 id="d-name">Luna</h1><div class="sub" id="d-sub">Gatta giovane · insieme da 12 giorni</div></div>
+      <div class="chips"><span class="chip" id="d-mood"><svg class="i" viewBox="0 0 24 24"><use href="#i-face"/></svg>Felice</span><span class="chip" id="d-pres"><i class="dot"></i>Ti vede · Wi-Fi e Bluetooth</span></div>
+    </div>
+    <div class="needs" role="list" aria-label="Bisogni">
+      <div class="need n-energy" role="listitem"><span class="ico"><svg class="i" viewBox="0 0 24 24"><use href="#i-bolt"/></svg></span>Energia<div class="bar" role="progressbar" aria-label="Energia" aria-valuemin="0" aria-valuemax="100" id="b-energy"><i></i></div><span class="val" id="v-energy"></span></div>
+      <div class="need n-love" role="listitem"><span class="ico"><svg class="i" viewBox="0 0 24 24"><use href="#i-heart"/></svg></span>Affetto<div class="bar" role="progressbar" aria-label="Affetto" aria-valuemin="0" aria-valuemax="100" id="b-love"><i></i></div><span class="val" id="v-love"></span></div>
+      <div class="need n-fun" role="listitem"><span class="ico"><svg class="i" viewBox="0 0 24 24"><use href="#i-ball"/></svg></span>Divertim.<div class="bar" role="progressbar" aria-label="Divertimento" aria-valuemin="0" aria-valuemax="100" id="b-fun"><i></i></div><span class="val" id="v-fun"></span></div>
+    </div>
+    <button class="diary-peek" onclick="go('memories')"><span class="q"><small>Dal diario · 10:12</small><span id="d-diary">Ho acchiappato un moscerino!</span></span><svg class="i" viewBox="0 0 24 24"><use href="#i-book"/></svg></button>
+    <div class="big3">
+      <button class="cushion play" onclick="go('play')"><svg viewBox="0 0 64 64"><use href="#ill-play"/></svg><span>Gioca e coccole<small>Carezze, giochi, sorprese</small></span></button>
+      <button class="cushion mood" onclick="go('moods')"><svg viewBox="0 0 64 64"><use href="#ill-mood"/></svg><span>Stati d'animo<small>Come si sente</small></span></button>
+      <button class="cushion anim" onclick="go('anims')"><svg viewBox="0 0 64 64"><use href="#ill-anim"/></svg><span>Animazioni<small>21 scenette</small></span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= GIOCA E COCCOLE ======================= -->
+<section class="screen" id="play" aria-label="Gioca e coccole">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Gioca e coccole</h2></div>
+  <div class="pad">
+    <div class="stage"><div class="portrait" id="play-portrait"><img data-pet="cur" data-mood="cur" alt=""></div><div class="bubble" id="play-bubble" aria-live="polite">Mi fai una carezza?</div></div>
+    <button class="pet-btn" id="pet-btn" onclick="caress()"><svg viewBox="0 0 64 64"><use href="#ill-pet"/></svg><span>Accarezza<small>Occhi a cuore e arcobaleno sul display</small></span><span class="hearts" aria-hidden="true"></span></button>
+    <div class="tiles">
+      <button class="tile" onclick="act('play','Si gioca! Divertimento +')"><svg class="i" viewBox="0 0 24 24"><use href="#i-ball"/></svg><span>Gioca<small>Come il doppio clic</small></span></button>
+      <button class="tile" onclick="act('random','Sorpresa: starnuto!')"><svg class="i" viewBox="0 0 24 24"><use href="#i-dice"/></svg><span>Sorpresa<small>Una scena a caso</small></span></button>
+      <button class="tile" id="ball-tile" onclick="act('ball','Palla a Figaro!')"><svg class="i" viewBox="0 0 24 24"><use href="#i-pass"/></svg><span>Palla a Figaro<small>Amico qui a destra</small></span></button>
+      <button class="tile" onclick="act('stats','Scheda di Luna sul display')"><svg class="i" viewBox="0 0 24 24"><use href="#i-card"/></svg><span>Scheda<small>Sul display, 15 s</small></span></button>
+      <button class="tile" onclick="act('time','Ora e meteo sul display')"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg><span>Ora e meteo<small>Sul display, 8 s</small></span></button>
+      <button class="tile" onclick="act('qr','QR della pagina sul display')"><svg class="i" viewBox="0 0 24 24"><use href="#i-qr"/></svg><span>QR code<small>Per un altro telefono</small></span></button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= STATI D'ANIMO ======================= -->
+<section class="screen" id="moods" aria-label="Stati d'animo">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Stati d'animo</h2></div>
+  <div class="pad">
+    <p class="lead">Tocca un'espressione: Luna la mostra subito. Con «Auto» torna a decidere da sola.</p>
+    <div class="moods" id="mood-grid" role="group" aria-label="Umore"></div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg>Per quanto tempo</h3>
+      <div class="seg" role="group" aria-label="Durata dell'umore" id="dur">
+        <button aria-pressed="false">10 secondi</button><button aria-pressed="true">1 minuto</button><button aria-pressed="false">Fino ad Auto</button></div></div>
+    <button class="btn wide" onclick="setMood('auto')"><svg class="i" viewBox="0 0 24 24"><use href="#i-auto"/></svg>Auto: decide Luna</button>
+  </div>
+</section>
+
+<!-- ======================= ANIMAZIONI ======================= -->
+<section class="screen" id="anims" aria-label="Animazioni">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Animazioni</h2></div>
+  <div class="pad">
+    <p class="lead">Le scenette partono solo se Luna è sveglia e con l'umore su Auto.</p>
+    <button class="surprise" onclick="act('random','Sorpresa: legge un libro!')"><svg class="i" viewBox="0 0 24 24"><use href="#i-dice"/></svg>Sorprendimi<span style="font-size:13px;font-weight:700;margin-left:auto;opacity:.8">mai la stessa due volte</span></button>
+    <div id="scene-groups"></div>
+  </div>
+</section>
+
+<!-- ======================= RICORDI ======================= -->
+<section class="screen" id="memories" aria-label="Ricordi">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Ricordi di Luna</h2></div>
+  <div class="pad">
+    <div class="stats">
+      <div class="stat"><b>12</b><span>giorni insieme</span></div><div class="stat"><b>148</b><span>carezze</span></div><div class="stat"><b>37</b><span>partite</span></div>
+      <div class="stat"><b>9</b><span>puzzette</span></div><div class="stat"><b>41</b><span>ritorni</span></div><div class="stat"><b>13 h</b><span>assenza record</span></div>
+    </div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-paw"/></svg>Carattere</h3>
+      <div class="trait"><span>Tranquilla</span><span class="track"><i style="left:32%"></i></span><span class="r">Vivace</span></div>
+      <div class="trait"><span>Indipendente</span><span class="track"><i style="left:28%"></i></span><span class="r">Affettuosa</span></div>
+      <div class="trait"><span>Mattiniera</span><span class="track"><i style="left:81%"></i></span><span class="r">Dormigliona</span></div>
+      <div class="trait"><span>Pigra</span><span class="track"><i style="left:55%"></i></span><span class="r">Curiosa</span></div>
+      <p class="note">Sorteggiato alla nascita: non cambia.</p></div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-book"/></svg>Diario</h3>
+      <ol class="diary">
+        <li><time>oggi 10:12</time>Ho acchiappato un moscerino!</li>
+        <li><time>oggi 08:40</time>Bentornato! Mi sei mancato.</li>
+        <li class="ms"><time>ieri 19:02</time>Traguardo: 100 carezze!</li>
+        <li><time>ieri 15:30</time>Ho fatto un pisolino.</li>
+        <li><time>11 dic</time>Ho conosciuto Figaro: siamo amici!</li>
+        <li class="ms"><time>9 dic</time>Una settimana insieme!</li>
+      </ol></div>
+  </div>
+</section>
+
+<!-- ======================= IMPOSTAZIONI ======================= -->
+<section class="screen" id="settings" aria-label="Impostazioni">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Impostazioni di Luna</h2></div>
+  <div class="pad">
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-paw"/></svg>Il cucciolo</h3>
+      <label class="field"><span>Nome (solo lettere senza accenti · indirizzo: luna.local)</span><input value="Luna" maxlength="23"></label>
+      <span class="field"><span>Che animale è?</span></span>
+      <div class="animals" id="animals" role="group" aria-label="Animale"></div>
+      <span class="field" style="margin-top:14px"><span>Di che colore è?</span></span>
+      <div class="swatches" id="swatches" role="group" aria-label="Colore"></div>
+      <p class="note">Il colore vale per occhi, bocca, LED e per questa app.</p></div>
+
+    <div class="list">
+      <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-sun"/></svg><span class="t">Luminosità<input type="range" min="5" max="100" value="70" aria-label="Luminosità"></span></div>
+      <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg><span class="t">Ora e meteo ogni minuto<small>Col tasto lungo si apre comunque</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Ora e meteo ogni minuto" onclick="flip(this)"></button></div>
+      <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-led"/></svg><span class="t">LED sotto il display<small>Segue la faccia</small></span><button class="switch" role="switch" aria-checked="true" aria-label="LED" onclick="flip(this)"></button></div>
+      <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-led"/></svg><span class="t">LED che respira di notte</span><button class="switch" role="switch" aria-checked="false" aria-label="LED che respira di notte" onclick="flip(this)"></button></div>
+    </div>
+
+    <div class="list">
+      <button class="li" onclick="toast('Notte: dalle 23:00 alle 07:00')"><svg class="i" viewBox="0 0 24 24"><use href="#i-moon"/></svg><span class="t">Notte<small>Dalle 23:00 alle 07:00 · dorme e non si fa svegliare</small></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="li" onclick="toast('Cerca città: Padova → 45,41 N 11,88 E')"><svg class="i" viewBox="0 0 24 24"><use href="#i-pin"/></svg><span class="t">Luogo e fuso<small>Padova · Europa centrale</small></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="li" onclick="toast('Lingua: app segue il telefono, display in italiano')"><svg class="i" viewBox="0 0 24 24"><use href="#i-lang"/></svg><span class="t">Lingua<small>App: come il telefono · Display: italiano</small></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button class="li" onclick="toast('Reti salvate: Casa (in uso), Ufficio, Hotspot')"><svg class="i" viewBox="0 0 24 24"><use href="#i-wifi"/></svg><span class="t">Reti Wi-Fi<small>Casa (in uso) · 3 salvate, password cifrate</small></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-friends"/></svg>Amici</h3>
+      <div id="friends"></div>
+      <p class="note">Indica da che lato dello schermo sta ogni amico: la palla esce da quella parte. Per un'amicizia completa presentali da tutti e due.</p></div>
+  </div>
+</section>
+
+<!-- ======================= INFO ======================= -->
+<section class="screen" id="info" aria-label="Info">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Info su Luna</h2></div>
+  <div class="pad">
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-up"/></svg>Aggiornamento</h3>
+      <dl class="kv"><dt>Versione</dt><dd>v0.17.1</dd><dt>Disponibile</dt><dd style="color:var(--pet-deep)">v0.18.0</dd></dl>
+      <div class="row" style="margin-top:14px"><button class="btn pri" onclick="toast('Scarico v0.18.0… poi premi a lungo il tasto su Luna entro 30 s')">Aggiorna da GitHub</button><button class="btn" onclick="toast('Scegli un file .bin')">Da file</button></div>
+      <p class="note">Per sicurezza l'installazione parte solo quando premi a lungo il tasto sulla scheda. Se qualcosa va storto, Luna torna alla versione di prima.</p></div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-cloud"/></svg>Meteo</h3><dl class="kv"><dt>Padova</dt><dd>7 °C · nuvoloso</dd><dt>Aggiornato</dt><dd>9 min fa</dd></dl></div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-wifi"/></svg>Rete</h3><dl class="kv"><dt>Rete</dt><dd>Casa</dd><dt>Segnale</dt><dd>buono (−58 dBm)</dd><dt>Indirizzo</dt><dd>luna.local</dd><dt>IP</dt><dd>192.168.1.50</dd><dt>MAC</dt><dd>AA:BB:CC:00:11:22</dd><dt>Ricollegamenti</dt><dd>0</dd></dl></div>
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-chip"/></svg>Sistema</h3><dl class="kv"><dt>Acceso da</dt><dd>3 g 4 h</dd><dt>Memoria libera</dt><dd>94 KB (min 65)</dd><dt>Compilato</dt><dd>10 dic 2026 · IDF 6.1.1</dd><dt>App</dt><dd>1.0.0</dd></dl></div>
+  </div>
+</section>
+
+<!-- ======================= UTENTE ======================= -->
+<section class="screen" id="user" aria-label="Utente">
+  <div class="appbar"><button class="icon-btn" aria-label="Indietro" onclick="back()"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg></button><h2>Tu e i tuoi F1d0</h2></div>
+  <div class="pad">
+    <div class="card"><label class="field" style="margin:0"><span>Come ti chiami? (Luna lo usa nel diario)</span><input value="Fabio"></label></div>
+
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-phone"/></svg>Questo telefono</h3>
+      <div class="list" style="margin:0;background:var(--bg)">
+        <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-bt"/></svg><span class="t">Bluetooth<small>Accoppiato con Luna e Figaro</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Presenza via Bluetooth" onclick="flip(this)"></button></div>
+        <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-wifi"/></svg><span class="t">Wi-Fi di casa<small>Luna ti vede quando sei in rete</small></span><button class="switch" role="switch" aria-checked="true" aria-label="Presenza via Wi-Fi" onclick="flip(this)"></button></div>
+      </div>
+      <p class="note">F1d0 ti considera a casa se vede il telefono in uno dei due modi.</p></div>
+
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-bell"/></svg>Avvisi sul display</h3>
+      <p class="note" style="margin:0 0 6px">Quando arriva una notifica da queste app, F1d0 la segnala. Il testo resta sul telefono: passa solo il mittente.</p>
+      <div class="list" style="margin:0;background:var(--bg)">
+        <div class="li"><span class="app-ic" style="background:#D93025">G</span><span class="t">Gmail</span><button class="switch" role="switch" aria-checked="true" aria-label="Gmail" onclick="flip(this)"></button></div>
+        <div class="li"><span class="app-ic" style="background:#1A73E8">M</span><span class="t">Messaggi</span><button class="switch" role="switch" aria-checked="true" aria-label="Messaggi" onclick="flip(this)"></button></div>
+        <div class="li"><span class="app-ic" style="background:#128C4B">W</span><span class="t">WhatsApp</span><button class="switch" role="switch" aria-checked="true" aria-label="WhatsApp" onclick="flip(this)"></button></div>
+        <div class="li"><span class="app-ic" style="background:#1C83C4">T</span><span class="t">Telegram</span><button class="switch" role="switch" aria-checked="false" aria-label="Telegram" onclick="flip(this)"></button></div>
+        <div class="li"><span class="app-ic" style="background:var(--pet-deep)"><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><use href="#i-phone"/></svg></span><span class="t">Chiamate</span><button class="switch" role="switch" aria-checked="true" aria-label="Chiamate" onclick="flip(this)"></button></div>
+        <button class="li" onclick="toast('Silenzio dalle 22:00 alle 08:00: di notte lampeggia solo il LED')"><svg class="i" viewBox="0 0 24 24"><use href="#i-moon"/></svg><span class="t">Ore di silenzio<small>22:00 – 08:00</small></span><svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <div class="li"><svg class="i" viewBox="0 0 24 24"><use href="#i-paw"/></svg><span class="t">Avvisa<small>Luna e Figaro</small></span></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" onclick="toast('Mail di prova su Luna')">Prova mail</button><button class="btn" onclick="toast('Chiamata di prova su Luna')">Prova chiamata</button></div></div>
+
+    <div class="card"><h3><svg class="i" viewBox="0 0 24 24"><use href="#i-paw"/></svg>I tuoi F1d0</h3>
+      <div class="pet-row" style="padding:6px 0"><span class="av" style="--c:#B15CFF"><img data-pet="luna" data-mood="idle" alt=""></span><span><b>Luna</b><span>luna.local · in casa</span></span></div>
+      <div class="pet-row" style="padding:6px 0"><span class="av" style="--c:#FF8A2B"><img data-pet="figaro" data-mood="idle" alt=""></span><span><b>Figaro</b><span>figaro.local · non risponde</span></span></div>
+      <button class="btn wide" style="margin-top:8px" onclick="go('ob-scan')"><svg class="i" viewBox="0 0 24 24"><use href="#i-qr"/></svg>Aggiungi un F1d0</button></div>
+  </div>
+</section>
+
+<!-- overlay -->
+<div class="scrim" id="scrim" onclick="closeAll()"></div>
+<div class="menu" id="menu" role="menu">
+  <button role="menuitem" onclick="closeAll();go('settings')"><svg class="i" viewBox="0 0 24 24"><use href="#i-gear"/></svg>Impostazioni</button>
+  <button role="menuitem" onclick="closeAll();go('memories')"><svg class="i" viewBox="0 0 24 24"><use href="#i-book"/></svg>Ricordi</button>
+  <button role="menuitem" onclick="closeAll();go('info')"><svg class="i" viewBox="0 0 24 24"><use href="#i-info"/></svg>Info</button>
+  <button role="menuitem" onclick="closeAll();go('user')"><svg class="i" viewBox="0 0 24 24"><use href="#i-user"/></svg>Utente</button>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Scegli il F1d0">
+  <div class="grab"></div><h3>I tuoi F1d0</h3>
+  <button class="pet-row" data-id="luna" onclick="pickPet('luna')"><span class="av" style="--c:#B15CFF"><img data-pet="luna" data-mood="idle" alt=""></span><span><b>Luna</b><span>Gatta · in casa · felice</span></span></button>
+  <button class="pet-row" data-id="figaro" onclick="pickPet('figaro')"><span class="av" style="--c:#FF8A2B"><img data-pet="figaro" data-mood="idle" alt=""></span><span><b>Figaro</b><span>Volpe · non risponde da 2 h</span></span></button>
+  <button class="pet-row" onclick="closeAll();go('ob-scan')"><span class="add"><svg class="i" viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M12 5v14M5 12h14"/></svg></span><span><b>Aggiungi un F1d0</b><span>Inquadra il suo QR</span></span></button>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+</div>
+
+<!-- ======================= Icone (sprite) ======================= -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+  <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4.5 9c4 1 11 1 15 0M4.5 15c4-1 11-1 15 0"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-pass" viewBox="0 0 24 24"><circle cx="7" cy="14" r="3.5"/><path d="M12 8c3-3 6-3 9 0M18 5l3 3-3 2"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="9" r="2.5"/><path d="M8 15h8M9 18h6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M14 14h2v2M20 14v6h-4M14 18v2"/></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 10v.5M15 10v.5M9 14.5c1.6 1.6 4.4 1.6 6 0"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5C6 4.5 9 4.5 12 6c3-1.5 6-1.5 8-.5V19c-2-1-5-1-8 .5-3-1.5-6-1.5-8-.5z"/><path d="M12 6v13.5"/></symbol>
+  <symbol id="i-paw" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10.5" r="1.8"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="m7 8 10 8-5 4V4l5 4L7 16"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.3a4 4 0 0 1 6 0"/><circle cx="12" cy="19.3" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.3a4 4 0 0 1 6 0M4 4l16 16"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5 7.5 7.5 0 1 0 19 14.5z"/></symbol>
+  <symbol id="i-led" viewBox="0 0 24 24"><path d="M8 14a4 4 0 1 1 8 0v3H8zM10 20h4M12 3v2M5 6l1.5 1.5M19 6l-1.5 1.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 2.5 14.5 0 17M12 3.5c-2.5 2.5-2.5 14.5 0 17"/></symbol>
+  <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="8.5" cy="9" r="3"/><circle cx="16.5" cy="10" r="2.5"/><path d="M3 19c.8-3 3-4.5 5.5-4.5S13.2 16 14 19M14.5 15c2.5-.5 5 .8 6 3.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 0 9z"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <!-- icone delle scene -->
+  <symbol id="s-yawn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 9.5h2M14 9.5h2"/><ellipse cx="12" cy="15" rx="2" ry="2.5"/></symbol>
+  <symbol id="s-stretch" viewBox="0 0 24 24"><path d="M4 5l5 6M20 5l-5 6"/><circle cx="12" cy="14" r="5"/></symbol>
+  <symbol id="s-doze" viewBox="0 0 24 24"><circle cx="10" cy="14" r="6"/><path d="M7.5 13.5h2M11 13.5h2M15 3h4l-4 4h4"/></symbol>
+  <symbol id="s-look" viewBox="0 0 24 24"><ellipse cx="8" cy="12" rx="3.5" ry="5"/><ellipse cx="16" cy="12" rx="3.5" ry="5"/><circle cx="6.8" cy="12" r="1.3" fill="currentColor"/><circle cx="14.8" cy="12" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="s-fly" viewBox="0 0 24 24"><circle cx="12" cy="14" r="2.2" fill="currentColor"/><path d="M10.5 12.5C8 9 5 9.5 5.5 12s3.5 2 5 .5M13.5 12.5C16 9 19 9.5 18.5 12s-3.5 2-5 .5M4 20c3-2 5 1 8-1s5 1 8-1"/></symbol>
+  <symbol id="s-dizzy" viewBox="0 0 24 24"><path d="M12 12c0-1 1-2 2-1.5s1 3-1 3.5-4-1-4-3.5 2.5-4.5 5-4 5 3 4 6.5"/><path d="M5 18l1 1M19 18l-1 1"/></symbol>
+  <symbol id="s-sneeze" viewBox="0 0 24 24"><circle cx="9" cy="12" r="6.5"/><path d="M6.5 11h1.5M10 11h1.5M7.5 15h3M17 9.5l3-1.5M17.5 12.5h3.5M17 15.5l3 1.5"/></symbol>
+  <symbol id="s-roll" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><circle cx="15" cy="15" r="1.4" fill="currentColor"/><path d="M20.5 5.5l.5 3-3 .3"/></symbol>
+  <symbol id="s-read" viewBox="0 0 24 24"><path d="M3 8l9 2 9-2v10l-9 2-9-2zM12 10v10"/><circle cx="8" cy="4.5" r="1.2" fill="currentColor"/><circle cx="16" cy="4.5" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="s-fart" viewBox="0 0 24 24"><path d="M7 17a3.5 3.5 0 0 1 0-7 4.5 4.5 0 0 1 8.5-1A3.5 3.5 0 0 1 17 16"/><path d="M4 20c2-1 3 1 5 0M13 20c2-1 3 1 5 0"/></symbol>
+  <symbol id="s-confetti" viewBox="0 0 24 24"><path d="M4 20l4-11 7 7z"/><path d="M14 4v2M19 5l-1.5 1.5M20 10h-2M16 8.5l1-1"/><circle cx="11" cy="4" r=".8" fill="currentColor"/><circle cx="20" cy="14" r=".8" fill="currentColor"/></symbol>
+  <symbol id="s-hiccup" viewBox="0 0 24 24"><circle cx="11" cy="14" r="6"/><path d="M9 13v.3M13 13v.3M10 16.5h2M16 4l1.5 2.5M19 3.5l.5 2.5M21 6l-1.5 1"/></symbol>
+  <symbol id="s-shiver" viewBox="0 0 24 24"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9M10 4.5l2 2 2-2M10 19.5l2-2 2 2"/></symbol>
+  <symbol id="s-drink" viewBox="0 0 24 24"><path d="M6 8h11l-1.5 12h-8zM14 8l2-5h3"/><path d="M7 12h9"/></symbol>
+  <symbol id="s-cuckoo" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><rect x="5" y="9" width="5" height="6" rx="2.5"/><rect x="14" y="9" width="5" height="6" rx="2.5"/></symbol>
+  <symbol id="s-bubble" viewBox="0 0 24 24"><circle cx="13" cy="10" r="6.5"/><path d="M10 7.5a3.5 3.5 0 0 1 3-1.5"/><circle cx="6" cy="18" r="2"/><circle cx="18.5" cy="19" r="1.2"/></symbol>
+  <symbol id="s-peek" viewBox="0 0 24 24"><ellipse cx="8" cy="9" rx="3" ry="4"/><ellipse cx="16" cy="9" rx="3" ry="4"/><circle cx="8" cy="11" r="1.2" fill="currentColor"/><circle cx="16" cy="11" r="1.2" fill="currentColor"/><path d="M12 16v4M9.5 18 12 20.5 14.5 18"/></symbol>
+  <!-- illustrazioni dei 3 pulsanti grandi -->
+  <symbol id="ill-play" viewBox="0 0 64 64"><circle cx="32" cy="34" r="22" fill="#fff" opacity=".18"/><path d="M32 50S14 39 14 26a9 9 0 0 1 18-3 9 9 0 0 1 18 3c0 13-18 24-18 24z" fill="#FFB3C7"/><path d="M25 24c2-3 5-3 7 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="50" cy="48" r="9" fill="#FFD23F"/><path d="M42 46c5 1 11 1 16 0" stroke="#C98A00" stroke-width="2.4" fill="none"/></symbol>
+  <symbol id="ill-mood" viewBox="0 0 64 64"><circle cx="26" cy="30" r="17" fill="#fff"/><path d="M19 27v2M33 27v2" stroke="#8E1F45" stroke-width="3.4" stroke-linecap="round"/><path d="M20 35c3 4 9 4 12 0" stroke="#8E1F45" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="44" cy="40" r="13" fill="#FF8FB0"/><path d="M39 37.5h3M46 37.5h3M40 45c2.5-2 5.5-2 8 0" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="ill-anim" viewBox="0 0 64 64"><rect x="10" y="16" width="34" height="38" rx="9" fill="#fff"/><circle cx="21" cy="32" r="3" fill="#0F5676"/><circle cx="33" cy="32" r="3" fill="#0F5676"/><path d="M22 41c3 2 7 2 10 0" stroke="#0F5676" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M50 10l2.5 5 5 2.5-5 2.5L50 25l-2.5-5-5-2.5 5-2.5z" fill="#4FB7E8"/><circle cx="54" cy="36" r="3" fill="#FFD23F"/></symbol>
+  <symbol id="ill-pet" viewBox="0 0 64 64"><path d="M32 54S10 41 10 25a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 16-22 29-22 29z" fill="#fff"/><path d="M22 30c2 2 4 2 6 0M36 30c2 2 4 2 6 0" stroke="#E8436A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M28 38c2.5 2 5.5 2 8 0" stroke="#E8436A" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+ </defs>
+</svg>
+
+<script>
+/* ---------- Dati finti ---------- */
+const PETS={
+  luna:{name:'Luna',animal:'cat',kind:'Gatta',color:'#B15CFF',deep:'#7A35C8',soft:'#F1E6FF',stage:'giovane',days:12,mood:'happy',energy:72,love:58,fun:41,online:true},
+  figaro:{name:'Figaro',animal:'fox',kind:'Volpe',color:'#FF8A2B',deep:'#B3530A',soft:'#FFE9D6',stage:'giovane',days:14,mood:'sleepy',energy:30,love:80,fun:62,online:false}
+};
+let cur='luna';
+const MOODS=[['idle','Tranquilla'],['happy','Felice'],['love','Innamorata'],['surprised','Sorpresa'],['sleepy','Assonnata'],['sad','Triste'],['angry','Arrabbiata'],['wink','Occhiolino'],['suspicious','Sospettosa']];
+const MOOD_ART={idle:'cat',happy:'cat-happy',love:'cat-love',surprised:'cat-surprised',sleepy:'cat-sleepy',sad:'cat-sad',angry:'cat-angry',wink:'cat-happy',suspicious:'cat-angry'};
+const ANIMALS=[['cat','Gatto'],['dog','Cane'],['chick','Pulcino'],['koala','Koala'],['monkey','Scimmia'],['bunny','Coniglio'],['panda','Panda'],['hamster','Criceto'],['fox','Volpe'],['bear','Orso'],['penguin','Pinguino'],['piglet','Maialino']];
+const COLORS=[['#B15CFF','viola'],['#4F8CFF','azzurro'],['#2FD4E8','ciano'],['#3DE0A0','menta'],['#9BE33A','lime'],['#FFD23F','giallo'],['#FF8A2B','arancione'],['#FF5A5F','corallo'],['#FF6FC8','rosa'],['#F2F2F7','bianco']];
+const SCENES=[
+  ['Sonnolenza',[['yawn','Sbadiglio'],['stretch','Stiracchiata'],['doze','Ciondola dal sonno']]],
+  ['Buffe',[['sneeze','Starnuto'],['hiccup','Singhiozzo'],['fart','Puzzetta'],['dizzy','Vertigine'],['roll','Rotola'],['shiver','Brivido']]],
+  ['Tranquille',[['look','Guarda in giro'],['read','Legge un libro'],['drink','Beve'],['bubble','Bolla di sapone'],['fly','Moscerino'],['peek','Occhiata al tasto']]],
+  ['Per fare festa',[['confetti','Coriandoli'],['cuckoo','Cucù']]]
+];
+
+/* ---------- Ritratti: art/ se c'è, altrimenti segnaposto disegnato qui ---------- */
+function placeholder(animal,mood,color){
+  const eyes={happy:'<path d="M92 128q14-14 28 0M136 128q14-14 28 0" stroke="#34214A" stroke-width="8" fill="none" stroke-linecap="round"/>',
+    sleepy:'<path d="M92 128h28M136 128h28" stroke="#34214A" stroke-width="8" stroke-linecap="round"/>',
+    love:'<path d="M106 136l-14-14a8 8 0 0 1 14-8 8 8 0 0 1 14 8zM150 136l-14-14a8 8 0 0 1 14-8 8 8 0 0 1 14 8z" fill="#E8436A"/>',
+    surprised:'<circle cx="106" cy="124" r="13" fill="#34214A"/><circle cx="150" cy="124" r="13" fill="#34214A"/>',
+    sad:'<path d="M94 132q12-8 24 0M138 132q12-8 24 0" stroke="#34214A" stroke-width="8" fill="none" stroke-linecap="round"/>',
+    angry:'<path d="M92 112l26 10M164 112l-26 10" stroke="#34214A" stroke-width="8" stroke-linecap="round"/><circle cx="106" cy="132" r="7" fill="#34214A"/><circle cx="150" cy="132" r="7" fill="#34214A"/>'}[mood]
+    ||'<circle cx="106" cy="126" r="10" fill="#34214A"/><circle cx="150" cy="126" r="10" fill="#34214A"/><circle cx="110" cy="122" r="3.5" fill="#fff"/><circle cx="154" cy="122" r="3.5" fill="#fff"/>';
+  const ears=animal==='bunny'?'<ellipse cx="96" cy="52" rx="16" ry="44" fill="C"/><ellipse cx="160" cy="52" rx="16" ry="44" fill="C"/>'
+    :(animal==='cat'||animal==='fox')?'<path d="M62 104 70 36l52 40zM194 104l-8-68-52 40z" fill="C"/>'
+    :'<circle cx="74" cy="72" r="28" fill="C"/><circle cx="182" cy="72" r="28" fill="C"/>';
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">${ears.replaceAll('C',color)}<ellipse cx="128" cy="140" rx="84" ry="76" fill="${color}"/><ellipse cx="128" cy="150" rx="60" ry="52" fill="#fff" opacity=".55"/>${eyes}<path d="M120 158q8 7 16 0" stroke="#34214A" stroke-width="6" fill="none" stroke-linecap="round"/><ellipse cx="88" cy="156" rx="11" ry="7" fill="#FF8FB0" opacity=".7"/><ellipse cx="168" cy="156" rx="11" ry="7" fill="#FF8FB0" opacity=".7"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+const MOOD_ALT=Object.fromEntries(MOODS);
+function setImg(img,petId,mood){
+  const p=PETS[petId];
+  const file=p.animal==='cat'?(MOOD_ART[mood]||'cat'):p.animal;
+  img.onerror=()=>{img.onerror=null;img.src=placeholder(p.animal,mood,p.color)};
+  img.src='../art/'+file+'.svg';
+  if(img.closest('.portrait'))img.alt=`${p.name}, ${p.kind.toLowerCase()}, ${(MOOD_ALT[mood]||'').toLowerCase()}`;
+}
+function paintImgs(){
+  document.querySelectorAll('img[data-pet]').forEach(img=>{
+    const id=img.dataset.pet==='cur'?cur:img.dataset.pet;
+    const m=img.dataset.mood==='cur'?PETS[id].mood:img.dataset.mood;
+    setImg(img,id,m);
+  });
+}
+
+/* ---------- Navigazione ---------- */
+const stack=[];
+function go(id,reset){
+  const prev=document.querySelector('.screen.on');
+  if(reset)stack.length=0;
+  if(prev&&prev.id!==id){if(!reset)stack.push(prev.id);prev.classList.remove('on');prev.classList.add('left');setTimeout(()=>prev.classList.remove('left'),330)}
+  const s=document.getElementById(id);s.classList.add('on');s.scrollTop=0;
+  closeAll();
+}
+function back(){const id=stack.pop()||'dash';const c=document.querySelector('.screen.on');c.classList.remove('on');document.getElementById(id).classList.add('on')}
+function openMenu(){scrim.classList.add('on');menu.classList.add('on');menu.querySelector('button').focus()}
+function openSheet(){if(!document.getElementById('dash').classList.contains('on'))go('dash',true);scrim.classList.add('on');sheet.classList.add('on')}
+function closeAll(){scrim.classList.remove('on');menu.classList.remove('on');sheet.classList.remove('on')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+
+/* ---------- Toast ---------- */
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ---------- Stato del cucciolo ---------- */
+function bar(k,v){const b=document.getElementById('b-'+k);b.firstElementChild.style.width=v+'%';b.setAttribute('aria-valuenow',v);document.getElementById('v-'+k).textContent=v}
+function render(){
+  const p=PETS[cur],r=document.documentElement.style;
+  r.setProperty('--pet',p.color);r.setProperty('--pet-deep',p.deep);r.setProperty('--pet-soft',p.soft);
+  document.getElementById('sw-name').textContent=p.name;
+  document.getElementById('d-name').textContent=p.name;
+  document.getElementById('d-sub').textContent=`${p.kind} ${p.stage} · insieme da ${p.days} giorni`;
+  document.getElementById('d-mood').lastChild.textContent=MOOD_ALT[p.mood]||'Auto';
+  const pres=document.getElementById('d-pres');
+  pres.classList.toggle('off',!p.online);pres.lastChild.textContent=p.online?'Ti vede · Wi-Fi e Bluetooth':'Non raggiungibile';
+  bar('energy',p.energy);bar('love',p.love);bar('fun',p.fun);
+  document.getElementById('dash').classList.toggle('offline',!p.online);
+  document.getElementById('off-banner').hidden=p.online;
+  document.querySelectorAll('.sheet .pet-row[data-id]').forEach(b=>b.classList.toggle('cur',b.dataset.id===cur));
+  document.querySelectorAll('#mood-grid .mood-c').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===p.mood));
+  document.querySelectorAll('.mood-c img').forEach(img=>setImg(img,cur,img.parentElement.dataset.m));
+  paintImgs();
+}
+function pickPet(id){cur=id;closeAll();render();toast(PETS[id].online?`Ecco ${PETS[id].name}`:`${PETS[id].name} non risponde`)}
+function setOffline(v){PETS[cur].online=!v;render()}
+function pulse(id){const el=document.getElementById(id);el.classList.remove('bounce');void el.offsetWidth;el.classList.add('bounce')}
+function caress(){
+  const p=PETS[cur];if(!p.online)return toast(p.name+' non risponde');
+  p.mood='love';p.love=Math.min(100,p.love+8);render();pulse('dash-portrait');pulse('play-portrait');
+  const b=document.getElementById('pet-btn'),h=b.querySelector('.hearts');h.innerHTML='';
+  for(let i=0;i<6;i++){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.innerHTML='<use href="#i-heart"/>';s.setAttribute('class','i');const w=document.createElement('i');w.style.left=(20+i*12)+'%';w.style.animationDelay=(i*.08)+'s';w.appendChild(s);h.appendChild(w)}
+  b.classList.remove('fx');void b.offsetWidth;b.classList.add('fx');
+  document.getElementById('play-bubble').textContent='Purr… ancora!';
+  toast('Carezza! Arcobaleno sul display');
+  setTimeout(()=>{p.mood='happy';render()},3000);
+}
+function act(kind,msg){
+  const p=PETS[cur];if(!p.online)return toast(p.name+' non risponde');
+  if(kind==='play'){p.fun=Math.min(100,p.fun+12);p.energy=Math.max(0,p.energy-5);p.mood='happy';render();pulse('play-portrait');document.getElementById('play-bubble').textContent='Ancora! Ancora!'}
+  toast(msg);
+}
+function setMood(m){const p=PETS[cur];if(!p.online)return toast(p.name+' non risponde');p.mood=m==='auto'?'idle':m;render();toast(m==='auto'?'Umore su Auto':`${p.name}: ${MOOD_ALT[m].toLowerCase()}`)}
+function flip(s){s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true')}
+function grant(b){const ok=document.createElement('span');ok.className='ok';ok.innerHTML='<svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="m5 12 5 5 9-10"/></svg>Consentito';b.replaceWith(ok)}
+
+/* ---------- Costruzione griglie ---------- */
+function build(){
+  const mg=document.getElementById('mood-grid');
+  MOODS.forEach(([k,l])=>{const b=document.createElement('button');b.className='mood-c';b.dataset.m=k;b.setAttribute('aria-pressed','false');b.innerHTML=`<img alt="">${l}`;b.onclick=()=>setMood(k);mg.appendChild(b)});
+  document.querySelectorAll('#dur button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#dur button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  const sg=document.getElementById('scene-groups');
+  SCENES.forEach(([g,list])=>{const t=document.createElement('h3');t.className='group-t';t.textContent=g;sg.appendChild(t);
+    const grid=document.createElement('div');grid.className='scenes';
+    list.forEach(([k,l])=>{const b=document.createElement('button');b.className='scene';b.innerHTML=`<svg class="i" viewBox="0 0 24 24"><use href="#s-${k}"/></svg>${l}`;
+      b.onclick=()=>{if(!PETS[cur].online)return toast(PETS[cur].name+' non risponde');grid.parentElement.querySelectorAll('.scene').forEach(x=>x.classList.remove('playing'));b.classList.add('playing');toast(`${l}: in onda sul display`);setTimeout(()=>b.classList.remove('playing'),4000)};grid.appendChild(b)});
+    sg.appendChild(grid)});
+  const an=document.getElementById('animals');
+  ANIMALS.forEach(([k,l])=>{const b=document.createElement('button');b.className='animal';b.setAttribute('aria-pressed',k==='cat');
+    const img=document.createElement('img');img.alt='';img.onerror=()=>{img.onerror=null;img.src=placeholder(k,'idle','#C9B3E8')};img.src='../art/'+k+'.svg';
+    b.appendChild(img);b.append(l);b.onclick=()=>{an.querySelectorAll('.animal').forEach(x=>x.setAttribute('aria-pressed',x===b));toast('Animale: '+l.toLowerCase())};an.appendChild(b)});
+  const sw=document.getElementById('swatches');
+  COLORS.concat([['custom','personalizzato']]).forEach(([c,l])=>{const b=document.createElement('button');b.className='sw'+(c==='custom'?' custom':'');if(c!=='custom')b.style.background=c;
+    b.setAttribute('aria-label',l);b.setAttribute('aria-pressed',c==='#B15CFF');
+    b.onclick=()=>{sw.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b));if(c!=='custom'){PETS.luna.color=c;if(cur==='luna'){document.documentElement.style.setProperty('--pet',c);paintImgs()}}toast('Colore: '+l)};sw.appendChild(b)});
+  // QR finto sul display della scheda
+  const q=document.getElementById('qr');let s='<rect width="21" height="21" fill="#fff"/>';let seed=7;
+  const fin=(x,y)=>s+=`<rect x="${x}" y="${y}" width="7" height="7" fill="#B15CFF"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3" fill="#B15CFF"/>`;
+  for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;seed=(seed*73+11)%101;if(seed%2)s+=`<rect x="${x}" y="${y}" width="1" height="1" fill="#B15CFF"/>`}
+  fin(0,0);fin(14,0);fin(0,14);q.innerHTML=s;
+  // parata di animali nel benvenuto
+  const pr=document.getElementById('parade');
+  [['cat',90,40,1.3],['dog',0,130,1],['bunny',180,130,1],['hamster',30,10,.7],['penguin',200,20,.8],['panda',100,180,.9]].forEach(([a,x,y,sc])=>{
+    const img=document.createElement('img');img.alt='';img.style.left=x+'px';img.style.top=y+'px';img.style.transform=`scale(${sc})`;
+    img.onerror=()=>{img.onerror=null;img.src=placeholder(a,'happy','#C99BFF')};img.src='../art/'+a+'.svg';pr.appendChild(img)});
+  renderFriends(false);
+}
+function renderFriends(empty){
+  const f=document.getElementById('friends');
+  if(empty){f.innerHTML=`<div class="empty"><img src="${placeholder('cat','sad','#D6C6EA')}" alt=""><p>Nessun F1d0 qui intorno. Gli amici devono essere accesi e sul Wi-Fi.</p><button class="btn" onclick="toast('Cerco…')">Cerca di nuovo</button></div>`;
+    document.getElementById('ball-tile').disabled=true;return}
+  document.getElementById('ball-tile').disabled=false;
+  f.innerHTML='';
+  [['figaro','Figaro','qui vicino · sentito adesso',true,'r'],[null,'Mochi','nuovo · lontano',false,null]].forEach(([id,n,sub,friend,side])=>{
+    const d=document.createElement('div');d.className='friend';
+    const av=id?`<img data-pet="${id}" data-mood="idle" alt="">`:`<img src="${placeholder('panda','idle','#9BE33A')}" alt="">`;
+    d.innerHTML=`<span class="av">${av}</span><span class="t">${n}<small>${sub}</small></span>`+
+      (friend?`<span class="side" role="group" aria-label="Lato dello schermo dove sta ${n}"><button aria-label="a sinistra" aria-pressed="${side==='l'}"><svg class="i" viewBox="0 0 24 24"><use href="#i-left"/></svg></button><button aria-label="a destra" aria-pressed="${side==='r'}"><svg class="i" viewBox="0 0 24 24"><use href="#i-right"/></svg></button></span>`
+              :`<button class="btn pri" style="min-height:44px;padding:0 14px" onclick="toast('${n} è un nuovo amico!')">Presenta</button>`);
+    f.appendChild(d);
+    d.querySelectorAll('.side button').forEach(b=>b.onclick=()=>d.querySelectorAll('.side button').forEach(x=>x.setAttribute('aria-pressed',x===b)));
+  });
+  paintImgs();
+}
+
+build();render();go('ob-welcome',true);
+</script>
+</body>
+</html>
