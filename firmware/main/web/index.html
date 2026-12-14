@@ -107,6 +107,8 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <button onclick="act('read')" data-i18n="b_read"></button><button onclick="act('fart')" data-i18n="b_fart"></button>
 <button onclick="act('confetti')" data-i18n="b_confetti"></button><button onclick="act('hiccup')" data-i18n="b_hiccup"></button>
 <button onclick="act('shiver')" data-i18n="b_shiver"></button><button onclick="act('drink')" data-i18n="b_drink"></button>
+<button onclick="act('cuckoo')" data-i18n="b_cuckoo"></button><button onclick="act('bubble')" data-i18n="b_bubble"></button>
+<button style="grid-column:span 2" onclick="act('peek')" data-i18n="b_peek"></button>
 </div>
 <small data-i18n="n_scenes"></small>
 <h3 data-i18n="h_ondisp"></h3>
@@ -151,6 +153,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <section>
 <h2>Lingua / Language</h2>
 <select id="lang" aria-label="Lingua / Language" onchange="setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option></select>
+<div class="sub" id="langdisp"></div>
 </section>
 
 <section>
@@ -207,6 +210,22 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 <div id="frlist"></div>
 <div class="row"><button onclick="friends()" data-i18n="b_frscan"></button></div>
 <small id="frme"></small>
+</section>
+
+<section>
+<h2 data-i18n="h_notif"></h2>
+<small data-i18n-h="n_notif"></small>
+<h3 data-i18n="h_nt_test"></h3>
+<div class="g2">
+<button onclick="ntfTest('mail')" data-i18n="b_nt_mail"></button><button onclick="ntfTest('message')" data-i18n="b_nt_msg"></button>
+<button onclick="ntfTest('call')" data-i18n="b_nt_call"></button><button onclick="ntfTest('call_end')" data-i18n="b_nt_end"></button>
+</div>
+<small id="ntcount"></small>
+<h3 data-i18n="h_nt_api"></h3>
+<small data-i18n-h="n_nt_api"></small>
+<div class="kv" id="nttok"></div>
+<div class="row"><button class="pri" onclick="ntfToken('token_new')" data-i18n="b_tok_new"></button><button onclick="ntfToken('token_clear')" data-i18n="b_tok_clear"></button></div>
+<small><code id="ntcurl"></code></small>
 </section>
 
 <section>
@@ -288,9 +307,10 @@ footer{text-align:center;color:var(--mut);font-size:12px;margin:16px 0}
 const $=id=>document.getElementById(id);
 // ---- i18n: Italian is the canonical wording; {0},{1} are positional arguments ----
 const T={it:{
+lang_disp:'Lingua del display: {0}',
 n_home:'Cucciolo',n_mem:'Ricordi',n_set:'Impostazioni',n_info2:'Info',
 h_how:'Come sta',h_cuddle:'Coccole',h_scenes:'Scene',h_ondisp:'Sul display',h_mood:'Umore',
-b_pet:'💜 Accarezza',b_random:'🎲 Sorpresa',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'🙆 Stiracchiata',b_look:'👀 Guarda in giro',b_fly:'🪰 Moscerino',b_doze:'😪 Ciondola dal sonno',b_dizzy:'😵‍💫 Vertigine',b_sneeze:'🤧 Starnuto',b_roll:'🔄 Rotola',b_read:'📖 Legge un libro',b_fart:'💨 Puzzetta',b_confetti:'🎉 Coriandoli',b_hiccup:'🫢 Singhiozzo',b_shiver:'🥶 Brivido',b_drink:'🥤 Beve',
+b_pet:'💜 Accarezza',b_random:'🎲 Sorpresa',b_play:'🎾 Gioca',b_yawn:'🥱 Sbadiglio',b_stretch:'🙆 Stiracchiata',b_look:'👀 Guarda in giro',b_fly:'🪰 Moscerino',b_doze:'😪 Ciondola dal sonno',b_dizzy:'😵‍💫 Vertigine',b_sneeze:'🤧 Starnuto',b_roll:'🔄 Rotola',b_read:'📖 Legge un libro',b_fart:'💨 Puzzetta',b_confetti:'🎉 Coriandoli',b_hiccup:'🫢 Singhiozzo',b_shiver:'🥶 Brivido',b_drink:'🥤 Beve',b_cuckoo:'🙈 Cucù',b_bubble:'🫧 Bolla di sapone',b_peek:'👇 Occhiata al tasto',
 b_stats:'📋 Scheda',b_qr:'▦ QR code',b_time:'🕒 Mostra ora e meteo',n_scenes:'Le scene partono solo se è sveglio e senza umore forzato.',
 t_time:'Ora e meteo sul display',al_dur:'Durata umore',o_10s:'per 10 s',o_1m:'per 1 min',o_auto:'finché non torno ad auto',b_auto:'Auto',
 together:'Insieme da',h_mem:'Ricordi',h_char:'Carattere',h_diary:'Diario',
@@ -302,7 +322,7 @@ h_night:'Notte',n_night:'Di notte dorme e non si fa svegliare dal telefono. Stes
 h_place:'Luogo e fuso',l_city:'Cerca città (usa internet del telefono)',p_city:'es. Padova',b_search:'Cerca',al_res:'Risultati',l_place:'Nome mostrato',
 l_lat:'Latitudine',l_lon:'Longitudine',l_tz:'Fuso orario',o_preset:'— preset —',tz_ce:'Europa centrale (Roma)',tz_uk:'Regno Unito',tz_ee:'Europa orientale',tz_use:'USA Est',tz_usw:'USA Ovest',
 l_posix:'Stringa POSIX TZ',b_saveplace:'Salva luogo e fuso',
-h_phone:'Telefono',h_friends:'Amici',n_friends:'Altri F1d0 nei paraggi, via Bluetooth. Presentali per farli diventare amici: quando sono nella stessa stanza si salutano e si contagiano sbadigli, starnuti, puzzette e feste. Per un\'amicizia completa presentali da <b>tutte e due</b> le pagine.',b_frscan:'Aggiorna',fr_none:'Nessun F1d0 nei paraggi: devono essere accesi e collegati al Wi-Fi.',fr_near:'qui vicino',fr_far:'lontano',fr_seen:'sentito {0} fa',fr_never:'non ancora sentito',fr_now:'sentito adesso',fr_new:'nuovo',b_intro:'Presenta',b_frforget:'Dimentica',t_fradd:'{0} è un nuovo amico!',t_frdel:'{0} dimenticato',e_frgone:'Quel F1d0 non è più nei paraggi',e_frmax:'Troppi amici (massimo 4)',fr_me:'Codice di questo F1d0: {0}',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
+h_notif:'Notifiche dal telefono',n_notif:'F1d0 può mostrare mail, messaggi e chiamate: gli arriva una richiesta HTTP da un\'app di automazione sul telefono (Tasker, MacroDroid, Home Assistant…). Di notte, se dorme, lampeggia solo il LED. Un tasto silenzia la notifica.',h_nt_test:'Prova',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Messaggio',b_nt_call:'📞 Chiamata',b_nt_end:'📵 Fine chiamata',nt_count:'Ricevute dall\'accensione: {0} mail, {1} messaggi, {2} chiamate',h_nt_api:'Richiesta per l\'app',n_nt_api:'POST con l\'intestazione <code>X-F1d0: 1</code>; campi <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code>. Con un token impostato serve anche il campo <code>token</code> (tiene fuori chiamate casuali, non è una protezione vera: è HTTP in chiaro).',l_token:'Token',tok_none:'nessuno (basta l\'intestazione)',b_tok_new:'Nuovo token',b_tok_clear:'Togli il token',q_tok:'Togliere il token? Le app non ne avranno più bisogno.',t_toknew:'Nuovo token: aggiorna le app',t_tokdel:'Token tolto',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Messaggio!',x_nt_call:'📞 Squilla!',x_nt_call_end:'📵 Chiamata finita',h_phone:'Telefono',h_friends:'Amici',n_friends:'Altri F1d0 nei paraggi, via Bluetooth. Presentali per farli diventare amici: quando sono nella stessa stanza si salutano e si contagiano sbadigli, starnuti, puzzette e feste; giocano insieme e si passano la palla (indica a ognuno da che lato dello schermo sta l\'amico). Per un\'amicizia completa presentali da <b>tutte e due</b> le pagine.',b_frscan:'Aggiorna',fr_none:'Nessun F1d0 nei paraggi: devono essere accesi e collegati al Wi-Fi.',fr_near:'qui vicino',fr_far:'lontano',fr_seen:'sentito {0} fa',fr_never:'non ancora sentito',fr_now:'sentito adesso',fr_new:'nuovo',b_intro:'Presenta',b_frforget:'Dimentica',t_fradd:'{0} è un nuovo amico!',t_frdel:'{0} dimenticato',e_frgone:'Quel F1d0 non è più nei paraggi',e_frmax:'Troppi amici (massimo 4)',fr_left:'⬅️ sinistra',fr_right:'destra ➡️',fr_side:'Da che lato dello schermo sta: tocca per cambiare',b_ball:'🏐 Palla',t_ball:'🏐 Palla a {0}!',e_frfar:'L\'amico non è qui vicino',e_sleep:'Sta dormendo',fr_me:'Codice di questo F1d0: {0}',n_phone:'F1d0 ti considera presente se vede il telefono via Bluetooth <b>oppure</b> sul Wi-Fi di casa.',
 n_pair:'Premi «Accoppia», poi dal telefono collegati a <b>F1d0</b> entro 2 minuti con un\'app BLE (nRF Connect, LightBlue) e leggi la caratteristica: il telefono chiede l\'abbinamento.',
 b_pair:'Accoppia',b_forget:'Dimentica',q_phones:'Dimenticare tutti i telefoni?',q_wphone:'Dimenticare il telefono Wi-Fi?',
 n_wphone:'Apri questa pagina <b>dal tuo telefono</b>, collegato al Wi-Fi di casa, e premi il pulsante.',b_thisphone:'Questo è il mio telefono',
@@ -320,7 +340,7 @@ hi0:'vivace',hi1:'affettuoso',hi2:'dormiglione',hi3:'curioso',lo0:'pacato',lo1:'
 st_pup:'cucciolo',st_young:'giovane',st_adult:'adulto',
 w_clear:'sereno',w_cloudy:'nuvoloso',w_fog:'nebbia',w_rain:'pioggia',w_snow:'neve',w_storm:'temporale',w_unknown:'?',
 // toasts and messages
-x_pet:'💜 Carezza!',x_random:'🎲 Sorpresa!',x_play:'🎾 Si gioca!',x_stats:'Scheda sul display',x_qr:'QR sul display',x_yawn:'🥱 Sbadiglio',x_stretch:'🙆 Stiracchiata',x_look:'👀 Si guarda in giro',x_fly:'🪰 Moscerino!',x_doze:'😪 Che sonno…',x_dizzy:'😵‍💫 Gira tutto!',x_sneeze:'🤧 Etciù!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, sta leggendo',x_fart:'💨 Prrr!',x_confetti:'🎉 Festa!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_drink:'🥤 Burp!',x_ok:'Ok',
+x_pet:'💜 Carezza!',x_random:'🎲 Sorpresa!',x_play:'🎾 Si gioca!',x_stats:'Scheda sul display',x_qr:'QR sul display',x_yawn:'🥱 Sbadiglio',x_stretch:'🙆 Stiracchiata',x_look:'👀 Si guarda in giro',x_fly:'🪰 Moscerino!',x_doze:'😪 Che sonno…',x_dizzy:'😵‍💫 Gira tutto!',x_sneeze:'🤧 Etciù!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, sta leggendo',x_fart:'💨 Prrr!',x_confetti:'🎉 Festa!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_drink:'🥤 Burp!',x_cuckoo:'🙈 Cucù!',x_bubble:'🫧 Bolla!',x_peek:'👇 Premimi…',x_ok:'Ok',
 e_pass:'Password richiesta: questa rete non è salvata, inseriscila',e_err:'Errore: {0}',e_inuse:'Rete in uso: collegati prima a un\'altra',e_notsaved:'Rete non salvata',e_savefail:'Salvataggio non riuscito (archivio password non disponibile?)',e_phone:'Apri la pagina dal telefono, sulla rete di casa',e_down:'Scheda non raggiungibile',
 t_saved:'Salvato',t_savedrb:'Salvato, riavvio…',t_auto:'Umore automatico',t_mood:'Umore: {0}',t_phone:'Telefono registrato',t_done:'Fatto',t_pairing:'Accoppiamento aperto per 2 minuti',
 t_needssid:'Inserisci la rete',t_needpass:'Inserisci la password (o spunta «rete aperta»)',t_scanfail:'Scansione non riuscita, riprova',t_scanning:'Cerco…',
@@ -343,9 +363,10 @@ d_empty:'Ancora niente da raccontare.',
 // info
 k_built:'Compilato',k_up:'Acceso da',k_heap:'Memoria libera',k_heapmin:'Minimo osservato',k_reset:'Ultimo reset'
 },en:{
+lang_disp:'Display language: {0}',
 n_home:'Pet',n_mem:'Memories',n_set:'Settings',n_info2:'Info',
 h_how:'How is it doing',h_cuddle:'Cuddles',h_scenes:'Scenes',h_ondisp:'On the display',h_mood:'Mood',
-b_pet:'💜 Pet',b_random:'🎲 Surprise',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',b_look:'👀 Look around',b_fly:'🪰 Gnat',b_doze:'😪 Nodding off',b_dizzy:'😵‍💫 Dizzy',b_sneeze:'🤧 Sneeze',b_roll:'🔄 Roll',b_read:'📖 Read a book',b_fart:'💨 Toot',b_confetti:'🎉 Confetti',b_hiccup:'🫢 Hiccups',b_shiver:'🥶 Shiver',b_drink:'🥤 Drink',
+b_pet:'💜 Pet',b_random:'🎲 Surprise',b_play:'🎾 Play',b_yawn:'🥱 Yawn',b_stretch:'🙆 Stretch',b_look:'👀 Look around',b_fly:'🪰 Gnat',b_doze:'😪 Nodding off',b_dizzy:'😵‍💫 Dizzy',b_sneeze:'🤧 Sneeze',b_roll:'🔄 Roll',b_read:'📖 Read a book',b_fart:'💨 Toot',b_confetti:'🎉 Confetti',b_hiccup:'🫢 Hiccups',b_shiver:'🥶 Shiver',b_drink:'🥤 Drink',b_cuckoo:'🙈 Peek-a-boo',b_bubble:'🫧 Soap bubble',b_peek:'👇 Eye the button',
 b_stats:'📋 Card',b_qr:'▦ QR code',b_time:'🕒 Show time and weather',n_scenes:'Scenes only play when it is awake and no mood is forced.',
 t_time:'Time and weather on the display',al_dur:'Mood duration',o_10s:'for 10 s',o_1m:'for 1 min',o_auto:'until I go back to auto',b_auto:'Auto',
 together:'Together for',h_mem:'Memories',h_char:'Personality',h_diary:'Diary',
@@ -357,7 +378,7 @@ h_night:'Night',n_night:'At night it sleeps and the phone will not wake it up. S
 h_place:'Location and time zone',l_city:'Search city (uses the phone\'s internet)',p_city:'e.g. Rome',b_search:'Search',al_res:'Results',l_place:'Display name',
 l_lat:'Latitude',l_lon:'Longitude',l_tz:'Time zone',o_preset:'— preset —',tz_ce:'Central Europe (Rome)',tz_uk:'United Kingdom',tz_ee:'Eastern Europe',tz_use:'US East',tz_usw:'US West',
 l_posix:'POSIX TZ string',b_saveplace:'Save location and time zone',
-h_phone:'Phone',h_friends:'Friends',n_friends:'Other F1d0 boards nearby, over Bluetooth. Introduce them to make friends: when they are in the same room they greet each other and catch each other\'s yawns, sneezes, toots and parties. For a full friendship introduce them from <b>both</b> pages.',b_frscan:'Refresh',fr_none:'No F1d0 nearby: they must be on and connected to the Wi-Fi.',fr_near:'nearby',fr_far:'away',fr_seen:'heard {0} ago',fr_never:'not heard yet',fr_now:'heard just now',fr_new:'new',b_intro:'Introduce',b_frforget:'Forget',t_fradd:'{0} is a new friend!',t_frdel:'{0} forgotten',e_frgone:'That F1d0 is no longer nearby',e_frmax:'Too many friends (max 4)',fr_me:'This F1d0\'s code: {0}',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
+h_notif:'Phone notifications',n_notif:'F1d0 can show mail, messages and calls: it receives an HTTP request from an automation app on the phone (Tasker, MacroDroid, Home Assistant…). At night, while asleep, only the LED blinks. A button press silences the notification.',h_nt_test:'Test',b_nt_mail:'✉️ Mail',b_nt_msg:'💬 Message',b_nt_call:'📞 Call',b_nt_end:'📵 End call',nt_count:'Received since boot: {0} mails, {1} messages, {2} calls',h_nt_api:'Request for the app',n_nt_api:'POST with the header <code>X-F1d0: 1</code>; fields <code>type</code> (mail, message, call, call_end), <code>from</code>, <code>app</code>. With a token set the <code>token</code> field is required too (it keeps casual calls out, it is not real protection: plain HTTP).',l_token:'Token',tok_none:'none (the header is enough)',b_tok_new:'New token',b_tok_clear:'Remove the token',q_tok:'Remove the token? Apps will no longer need it.',t_toknew:'New token: update your apps',t_tokdel:'Token removed',x_nt_mail:'✉️ Mail!',x_nt_message:'💬 Message!',x_nt_call:'📞 Ringing!',x_nt_call_end:'📵 Call ended',h_phone:'Phone',h_friends:'Friends',n_friends:'Other F1d0 boards nearby, over Bluetooth. Introduce them to make friends: when they are in the same room they greet each other and catch each other\'s yawns, sneezes, toots and parties; they play together and pass each other the ball (tell each one on which side of the screen its friend sits). For a full friendship introduce them from <b>both</b> pages.',b_frscan:'Refresh',fr_none:'No F1d0 nearby: they must be on and connected to the Wi-Fi.',fr_near:'nearby',fr_far:'away',fr_seen:'heard {0} ago',fr_never:'not heard yet',fr_now:'heard just now',fr_new:'new',b_intro:'Introduce',b_frforget:'Forget',t_fradd:'{0} is a new friend!',t_frdel:'{0} forgotten',e_frgone:'That F1d0 is no longer nearby',e_frmax:'Too many friends (max 4)',fr_left:'⬅️ left',fr_right:'right ➡️',fr_side:'Which side of the screen it sits on: tap to change',b_ball:'🏐 Ball',t_ball:'🏐 Ball to {0}!',e_frfar:'That friend is not nearby',e_sleep:'It is asleep',fr_me:'This F1d0\'s code: {0}',n_phone:'F1d0 considers you home if it sees your phone over Bluetooth <b>or</b> on the home Wi-Fi.',
 n_pair:'Press «Pair», then within 2 minutes connect to <b>F1d0</b> from your phone with a BLE app (nRF Connect, LightBlue) and read the characteristic: the phone will ask to pair.',
 b_pair:'Pair',b_forget:'Forget',q_phones:'Forget all phones?',q_wphone:'Forget the Wi-Fi phone?',
 n_wphone:'Open this page <b>from your phone</b>, connected to the home Wi-Fi, and press the button.',b_thisphone:'This is my phone',
@@ -373,7 +394,7 @@ tr0:'Liveliness',tr1:'Cuddliness',tr2:'Sleepiness',tr3:'Curiosity',
 hi0:'lively',hi1:'affectionate',hi2:'sleepyhead',hi3:'curious',lo0:'calm',lo1:'independent',lo2:'tireless',lo3:'laid-back',balanced:'balanced',
 st_pup:'baby',st_young:'young',st_adult:'adult',
 w_clear:'clear',w_cloudy:'cloudy',w_fog:'fog',w_rain:'rain',w_snow:'snow',w_storm:'thunderstorm',w_unknown:'?',
-x_pet:'💜 Pet!',x_random:'🎲 Surprise!',x_play:'🎾 Playtime!',x_stats:'Card on the display',x_qr:'QR on the display',x_yawn:'🥱 Yawn',x_stretch:'🙆 Stretch',x_look:'👀 Looking around',x_fly:'🪰 Gnat!',x_doze:'😪 So sleepy…',x_dizzy:'😵‍💫 Everything spins!',x_sneeze:'🤧 Achoo!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, reading',x_fart:'💨 Prrr!',x_confetti:'🎉 Party!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_drink:'🥤 Burp!',x_ok:'Ok',
+x_pet:'💜 Pet!',x_random:'🎲 Surprise!',x_play:'🎾 Playtime!',x_stats:'Card on the display',x_qr:'QR on the display',x_yawn:'🥱 Yawn',x_stretch:'🙆 Stretch',x_look:'👀 Looking around',x_fly:'🪰 Gnat!',x_doze:'😪 So sleepy…',x_dizzy:'😵‍💫 Everything spins!',x_sneeze:'🤧 Achoo!',x_roll:'🔄 Wheee!',x_read:'📖 Shh, reading',x_fart:'💨 Prrr!',x_confetti:'🎉 Party!',x_hiccup:'🫢 Hic!',x_shiver:'🥶 Brrr!',x_drink:'🥤 Burp!',x_cuckoo:'🙈 Peek-a-boo!',x_bubble:'🫧 Bubble!',x_peek:'👇 Press me…',x_ok:'Ok',
 e_pass:'Password required: this network is not saved, enter it',e_err:'Error: {0}',e_inuse:'Network in use: connect to another one first',e_notsaved:'Network not saved',e_savefail:'Save failed (password storage unavailable?)',e_phone:'Open the page from the phone, on the home network',e_down:'Board unreachable',
 t_saved:'Saved',t_savedrb:'Saved, restarting…',t_auto:'Automatic mood',t_mood:'Mood: {0}',t_phone:'Phone registered',t_done:'Done',t_pairing:'Pairing open for 2 minutes',
 t_needssid:'Enter the network',t_needpass:'Enter the password (or tick «open network»)',t_scanfail:'Scan failed, try again',t_scanning:'Scanning…',
@@ -435,7 +456,7 @@ function charText(tr){
 const STAGE={cucciolo:'st_pup',giovane:'st_young',adulto:'st_adult'};
 const stage=s=>STAGE[s]?t(STAGE[s]):s;
 // Firmware HTTP error texts -> keys
-const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone'],[/non piu' nei paraggi/i,'e_frgone'],[/troppi amici/i,'e_frmax']];
+const ERRS=[[/password richiesta/i,'e_pass'],[/rete in uso/i,'e_inuse'],[/rete non salvata/i,'e_notsaved'],[/salvataggio non riuscito/i,'e_savefail'],[/apri la pagina dal telefono/i,'e_phone'],[/non piu' nei paraggi/i,'e_frgone'],[/troppi amici/i,'e_frmax'],[/non qui vicino/i,'e_frfar'],[/^dorme/i,'e_sleep']];
 
 const MOODS={idle:'😐',happy:'😊',surprised:'😮',sleepy:'😴',angry:'😠',sad:'😢',wink:'😉',suspicious:'🤨',love:'😍'};
 const NEEDS=[['energy','var(--en)'],['affection','var(--af)'],['fun','var(--fu)']];
@@ -520,6 +541,15 @@ function renderNets(){
   });
   updPass();
 }
+let ntfTok='';
+function ntfInfo(){return once('ntf',async()=>{const j=await (await fetch('/api/notify')).json();ntfTok=j.token;
+  $('ntcount').textContent=t('nt_count',j.mail,j.message,j.call);
+  const k=$('nttok');k.textContent='';const a=document.createElement('span'),b=document.createElement('span');
+  a.textContent=t('l_token');b.textContent=j.token||t('tok_none');k.appendChild(a);k.appendChild(b);
+  $('ntcurl').textContent="curl -X POST http://"+location.host+"/api/notify -H 'X-F1d0: 1' -d 'type=mail&from=Anna&app=Gmail"+(j.token?"&token="+j.token:"")+"'"})}
+function ntfTest(ty){post('/api/notify',enc({type:ty,from:'Test',app:'F1d0',token:ntfTok})).then(r=>{if(r){toast(t('x_nt_'+ty));setTimeout(ntfInfo,500)}})}
+function ntfToken(a){if(a=='token_clear'&&!confirm(t('q_tok')))return;
+  post('/api/notify',enc({type:a,token:ntfTok})).then(r=>{if(r){toast(t(a=='token_new'?'t_toknew':'t_tokdel'));ntfInfo()}})}
 const ago=x=>x<60?t('fr_now'):t('fr_seen',dur(x));
 function friends(){return once('friends',async()=>{const j=await (await fetch('/api/friends')).json();
   const el=$('frlist');el.textContent='';$('frme').textContent=t('fr_me',j.id);
@@ -528,6 +558,10 @@ function friends(){return once('friends',async()=>{const j=await (await fetch('/
     const st=x.friend?(x.near?t('fr_near'):x.seen_s<0?t('fr_never'):t('fr_far')+' · '+ago(x.seen_s)):ago(x.seen_s)+' · '+x.rssi+' dBm';
     n.textContent=(x.friend?'💜 ':'')+x.name+' ';const sm=document.createElement('small');sm.textContent='('+st+')';n.appendChild(sm);r.appendChild(n);
     if(!x.friend){const e=document.createElement('em');e.textContent=t('fr_new');n.insertBefore(e,sm)}
+    if(x.friend){const sd=document.createElement('button');sd.textContent=t(x.side=='l'?'fr_left':'fr_right');sd.title=t('fr_side');
+      sd.onclick=async()=>{if(await post('/api/friends',enc({side:x.id+':'+(x.side=='l'?'r':'l')})))friends()};r.appendChild(sd);
+      if(x.near){const bb=document.createElement('button');bb.className='pri';bb.textContent=t('b_ball');
+        bb.onclick=async()=>{if(await post('/api/friends',enc({ball:x.id})))toast(t('t_ball',x.name))};r.appendChild(bb)}}
     const b=document.createElement('button');b.textContent=t(x.friend?'b_frforget':'b_intro');
     b.onclick=async()=>{const k=x.friend?'remove':'add';const q={};q[k]=x.id;const ok=await post('/api/friends',enc(q));
       if(ok){toast(t(x.friend?'t_frdel':'t_fradd',x.name));friends()}};
@@ -606,6 +640,10 @@ function renderFace(s){
 function render(s){
   setup=s.net.state==2; // NET_SETUP: no credentials, setup AP only
   last=s;cfgSsid=s.cfg.ssid||'';renderFace(s);
+  if(s.cfg.lang){
+    if(!langSynced&&s.cfg.lang!=lang){langSynced=true;post('/api/config',enc({lang})).then(()=>refresh())}
+    langSynced=true;$('langdisp').textContent=t('lang_disp',s.cfg.lang=='it'?'Italiano':'English');
+  }
   const nm=s.cfg.name||'F1d0';$('ptitle').textContent=nm;document.title=nm;
   $('moodtxt').textContent=(MOODS[s.mood]?t('m_'+s.mood):s.mood)+(s.pet&&s.pet.napping?t('napping'):s.asleep?t('asleep'):'')+(s.manual?t('forced'):'');
   document.querySelectorAll('#moods button').forEach(b=>b.classList.toggle('on',b.dataset.m==s.mood));
@@ -677,7 +715,7 @@ async function ghCheck(){
     if(!r.ok)throw 0;const j=await r.json();const tag=j.tag_name;
     if(!ver){const v=await (await fetch('/api/version',{cache:'no-store'})).json();verData=v;renderVer()}
     if(!newer(tag,ver)){otaShow(t('o_latest',tag));return}
-    if(!(j.assets||[]).some(a=>a.name=='f1d0-'+tag+'-esp32c6-8MB.bin')){otaShow(t('o_noasset',tag));return}
+    if(!(j.assets||[]).some(a=>a.name=='f1d0-'+tag+'-esp32c6-'+((verData&&verData.img)||'8MB')+'.bin')){otaShow(t('o_noasset',tag));return}
     ghTag=tag;otaShow(t('o_new',tag));$('ghinst').textContent=t('o_inst',tag);$('ghrow').hidden=false;
   }catch(e){otaShow(t('o_ghfail'))}
   finally{b.disabled=false}
@@ -730,7 +768,7 @@ function show(x,wifi){
   if(location.hash!='#'+x)history.replaceState(null,'','#'+x);
   scrollTo(0,0);
   if(x=='memories'){diary();if(last)renderMem(last)}
-  if(x=='settings'){nets();friends()}
+  if(x=='settings'){nets();friends();ntfInfo()}
   if(x=='info'){version();if(!ota||ota.state!='installing')otaPoll()}
   if(wifi)$('wifisec').scrollIntoView();
 }
@@ -763,7 +801,8 @@ function applyLang(){
   if(last){render(last);if(tab=='memories')renderMem(last)}
   renderNets();renderScan();renderDiary();renderVer();updPass();if(ota&&ota.state!='installing')otaRender(ota);
 }
-function setLang(l){lang=l;try{localStorage.setItem('f1d0.lang',l)}catch(e){}applyLang()}
+let langSynced=false; // the board display follows the page language: push it once per page load, then on every change
+function setLang(l){lang=l;try{localStorage.setItem('f1d0.lang',l)}catch(e){}applyLang();langSynced=true;post('/api/config',enc({lang:l})).then(()=>refresh())}
 
 applyLang();
 show(location.hash.slice(1)||'home');

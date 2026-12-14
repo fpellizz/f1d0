@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "app.h"
+#include "ball.h"
 #include "ble_presence.h"
 #include "button.h"
 #include "display.h"
@@ -18,6 +19,7 @@
 #include "face.h"
 #include "friends.h"
 #include "netwatch.h"
+#include "notify.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "info.h"
@@ -215,7 +217,7 @@ static face_scene_t random_scene(void)
     face_scene_t sc;
     do {
         sc = (face_scene_t)(1 + esp_random() % (FACE_SCENE_COUNT - 1));
-    } while (sc == last);
+    } while (sc == last || sc == FACE_SCENE_BALL || face_scene_is_notification(sc));  /* no ball, no notifications */
     last = sc;
     return sc;
 }
@@ -304,6 +306,24 @@ static bool in_night(const settings_t *cfg)
  *   otherwise                                    idle
  * The info screen (clock, weather) replaces the face on long press, on request, and now and then.
  */
+/*
+ * Notifications (notify.c queue -> mail / message / call scene on the face), decided here:
+ *   - by day (or at night while it is awake after a button press) the scene plays at once over
+ *     whatever is on: idle scenes, moods, greeting, petting, the info screen and the QR/stats panel
+ *     are interrupted; a sleeping / dimmed display is woken (nap included) and stays awake as after
+ *     any presence; a manual mood from the web page or a firmware update on screen is not touched
+ *   - at night while asleep the screen stays dark: only the LED blinks (3 blinks for mail/message,
+ *     until the call ends / 20 s for a call), and only if the LED is enabled in the settings
+ *   - a call interrupts a mail/message scene; mail and message wait for the current notification
+ *   - any button press during a notification silences it (a call: same as call_end) and is
+ *     otherwise ignored
+ *   - while it plays the LED pulses with the scene (red mail, blue message, green call)
+ */
+#define NOTIF_LED_ONLY_MS   1800
+#define NOTIF_RGB_MAIL      0xEA4335
+#define NOTIF_RGB_MESSAGE   0x4285F4
+#define NOTIF_RGB_CALL      0x34C759
+
 static bool s_web_ok;   /* web server up: part of "this firmware works" for the OTA rollback */
 
 static void behaviour_loop(void)
@@ -337,6 +357,13 @@ static void behaviour_loop(void)
     uint32_t react_at = 0;                  /* a friend's scene to copy, at this time */
     const reaction_t *react = NULL;
     face_scene_t echo_scene = FACE_SCENE_NONE;   /* the scene being copied: not announced */
+    uint32_t notif_until = 0;               /* a notification scene runs until this time */
+    notify_type_t notif_type = NOTIFY_NONE; /* ... of this kind */
+    uint32_t notif_led_until = 0;           /* LED pulses for the notification until this time */
+    notify_type_t notif_led_type = NOTIFY_NONE;
+    notify_event_t notif_ev;
+    bool notif_start = false;
+    uint8_t play_session = 0;               /* our last play invitation to friends, 0 = none */
 #if F1D0_HAS_RADAR
     bool last_uart_ok = false;
 #endif
@@ -392,6 +419,19 @@ static void behaviour_loop(void)
         if (!ota_checked && s_web_ok && (net.state == NET_CONNECTED || net.ap_on) && now_us > 30 * 1000000LL) {
             ota_mark_valid();
             ota_checked = true;
+        }
+
+        /* a button press silences a notification (and is not used for anything else) */
+        if (btn != BUTTON_NONE && ((int32_t)(notif_until - now) > 0 || (int32_t)(notif_led_until - now) > 0)) {
+            if (notif_type == NOTIFY_CALL || notif_led_type == NOTIFY_CALL) {
+                notify_post(NOTIFY_CALL_END, NULL, NULL);
+            }
+            if ((int32_t)(notif_until - now) > 0 && lvgl_port_lock(0)) {
+                face_set_mood(s_status.mood);       /* ends the scene, back to the mood */
+                lvgl_port_unlock();
+            }
+            notif_until = notif_led_until = now;
+            btn = BUTTON_NONE;
         }
 
         /* full-screen panels: 5 s hold = stats, 10 s hold = QR codes; any press closes them */
@@ -470,6 +510,26 @@ static void behaviour_loop(void)
                     react_at = now + rand_range(800, 2000);     /* a natural delay, on top of the BLE one */
                     ESP_LOGI(TAG, "friend %s: %s", fe.name, face_scene_name(fe.scene));
                 }
+            } else if (fe.kind == FRIEND_EV_MSG && fe.msg == FRIEND_MSG_PLAY) {
+                /* a friend started playing: join in (not announced again: no echo) */
+                if (!asleep && !s_status.manual && !greeting && !play_until && panel == PANEL_NONE && !ball_active()) {
+                    play_until = now + PLAY_MS;
+                    pet_until = 0;
+                    petting = false;
+                    rainbow_until = 0;
+                    mind_played_with(fe.name, false);
+                    friends_send(FRIEND_MSG_JOIN, fe.from, fe.session, 0, 0);
+                    ESP_LOGI(TAG, "play: joining %s (session %02x)", fe.name, fe.session);
+                } else {
+                    ESP_LOGI(TAG, "play: %s invites, but busy%s", fe.name, asleep ? " (asleep)" : "");
+                }
+            } else if (fe.kind == FRIEND_EV_MSG && fe.msg == FRIEND_MSG_JOIN) {
+                if (play_session && fe.session == play_session) {
+                    ESP_LOGI(TAG, "play: %s joined in (session %02x)", fe.name, fe.session);
+                    mind_played_with(fe.name, false);
+                }
+            } else if (fe.kind == FRIEND_EV_MSG && fe.msg == FRIEND_MSG_BALL) {
+                ball_on_msg(&fe, now, !asleep);
             }
         }
         const bool company = present || friends_any_near();  /* before the night masking */
@@ -527,6 +587,11 @@ static void behaviour_loop(void)
             petting = false;
             rainbow_until = 0;
             mind_event(MIND_EV_PLAY, 0);
+            if (friends_any_near() && !ball_active()) {
+                play_session = (uint8_t)(1 + esp_random() % 255);
+                friends_send(FRIEND_MSG_PLAY, 0, play_session, 0, 0);     /* "come and play!" */
+                ESP_LOGI(TAG, "play: inviting friends (session %02x)", play_session);
+            }
         } else if (!asleep && present && btn == BUTTON_TRIPLE && !greeting) {
             pet_until = 0;                          /* the scene starts over the idle face */
             petting = false;
@@ -534,10 +599,15 @@ static void behaviour_loop(void)
             play_until = 0;
             pending_scene = random_scene();
         } else if (!asleep && present && phone_arrived && !greeting) {
-            greeting = true;
-            greet_start = now - SURPRISE_MS;        /* already awake: just the happy part */
             if (mind_big_welcome(arrived_away_s)) {
+                greeting = true;
+                greet_start = now - SURPRISE_MS;    /* already awake: just the happy part */
                 big_welcome(&petting, &pet_until, now);
+            } else if (esp_random() % 3 != 0) {
+                pending_scene = FACE_SCENE_CUCKOO;  /* peek-a-boo instead of the plain greeting */
+            } else {
+                greeting = true;
+                greet_start = now - SURPRISE_MS;
             }
         } else if (!asleep) {
             sleep_reason_t why = SLEEP_NONE;
@@ -549,7 +619,7 @@ static void behaviour_loop(void)
             } else if (now - last_seen > AWAY_MS) {
                 why = SLEEP_ALONE;
             }
-            if (why != SLEEP_NONE) {
+            if (why != SLEEP_NONE && (int32_t)(notif_until - now) <= 0) {
                 ESP_LOGI(TAG, "falling asleep (%s)", why == SLEEP_NIGHT ? "night" : why == SLEEP_NAP ? "nap" : "nobody around");
                 asleep = true;
                 sleep_reason = why;
@@ -625,7 +695,7 @@ static void behaviour_loop(void)
         /* copy a friend's scene, if nothing else is going on */
         if (react_at && (int32_t)(now - react_at) >= 0) {
             react_at = 0;
-            if (!asleep && manual == FACE_MOOD_COUNT && !greeting && !petting && !play_until &&
+            if (!asleep && manual == FACE_MOOD_COUNT && !greeting && !petting && !play_until && !ball_active() &&
                 panel == PANEL_NONE && !info_requested && !face_scene_active() && pending_scene == FACE_SCENE_NONE) {
                 if (react->scene != FACE_SCENE_NONE) {
                     pending_scene = echo_scene = react->scene;
@@ -639,10 +709,63 @@ static void behaviour_loop(void)
             }
         }
 
+        /* notifications: see the rules above behaviour_loop */
+        {
+            const bool notif_busy = (int32_t)(notif_until - now) > 0;
+            if (notify_take(&notif_ev, notif_busy)) {
+                const notify_type_t ty = notif_ev.type;
+                const bool screen = !(night && asleep) && manual == FACE_MOOD_COUNT && !ota_busy() && !ota_waiting_confirm();
+                ESP_LOGI(TAG, "notification: %s x%u%s", ty == NOTIFY_MAIL ? "mail" : ty == NOTIFY_MESSAGE ? "message" :
+                         ty == NOTIFY_CALL ? "call" : "call end", notif_ev.count, screen ? "" : " (LED only)");
+                if (ty == NOTIFY_CALL_END) {
+                    if (notif_busy && notif_type == NOTIFY_CALL && lvgl_port_lock(0)) {
+                        face_set_mood(s_status.mood);
+                        lvgl_port_unlock();
+                        notif_until = now;
+                    }
+                    if (notif_led_type == NOTIFY_CALL) {
+                        notif_led_until = now;
+                    }
+                } else if (ty == NOTIFY_CALL && notif_busy && notif_type == NOTIFY_CALL) {
+                    notif_led_until = now + NOTIFY_CALL_MS;      /* the same call ringing on: nothing to restart */
+                } else if (screen) {
+                    if (asleep) {
+                        asleep = false;             /* wake up, as with any presence (no greeting) */
+                        sleep_reason = SLEEP_NONE;
+                        mind_set_napping(false);
+                        nap_blocked_until = now + NAP_BLOCK_MS;
+                    }
+                    last_seen = now;
+                    greeting = petting = false;
+                    pet_until = rainbow_until = play_until = fidget_until = 0;
+                    pending_scene = FACE_SCENE_NONE;
+                    panel = PANEL_NONE;
+                    portENTER_CRITICAL(&s_lock);
+                    s_info_until_us = 0;
+                    portEXIT_CRITICAL(&s_lock);
+                    notif_type = ty;
+                    notif_start = true;
+                    const uint32_t len = face_scene_duration_ms(notify_scene(ty));
+                    notif_until = now + len;
+                    notif_led_type = ty;
+                    notif_led_until = now + len;
+                    if ((int32_t)(now + len + FIDGET_MIN_MS - next_fidget) > 0) {
+                        next_fidget = now + len + FIDGET_MIN_MS;
+                    }
+                } else {
+                    notif_led_type = ty;            /* dark screen: just the LED */
+                    notif_led_until = now + (ty == NOTIFY_CALL ? NOTIFY_CALL_MS : NOTIF_LED_ONLY_MS);
+                }
+            }
+        }
+        const bool notif_active = (int32_t)(notif_until - now) > 0;
+
         /* mood */
         face_mood_t mood;
         if (manual != FACE_MOOD_COUNT) {
             mood = manual;
+        } else if (notif_active) {
+            mood = FACE_MOOD_IDLE;                  /* the notification scene is on the idle face */
         } else if (asleep) {
             mood = FACE_MOOD_SLEEPY;
         } else if (greeting && now - greet_start < SURPRISE_MS) {
@@ -664,7 +787,7 @@ static void behaviour_loop(void)
             mood = FACE_MOOD_LOVE;
         } else {
             greeting = false;
-            if ((int32_t)(now - next_fidget) >= 0) {
+            if ((int32_t)(now - next_fidget) >= 0 && !ball_active()) {     /* no fidgets during a ball game */
                 face_scene_t sc = mind_pick_scene();
                 if (sc == FACE_SCENE_NONE && w.valid && w.temp_c < 5.0f && esp_random() % 4 == 0) {
                     sc = FACE_SCENE_SHIVER;             /* cold outside */
@@ -675,6 +798,8 @@ static void behaviour_loop(void)
                 if (sc != FACE_SCENE_NONE) {
                     pending_scene = sc;
                     fidget_until = 0;
+                } else if (ball_maybe_start(now)) {
+                    fidget_until = 0;                   /* bored and a friend near: a ball game */
                 } else {
                     fidget = mind_pick_mood(&w);
                     fidget_until = now + FIDGET_LEN_MS;
@@ -685,6 +810,17 @@ static void behaviour_loop(void)
         }
         apply_mood(mood);
 
+        if (notif_start) {
+            notif_start = false;
+            char caption[32];
+            notify_caption(&notif_ev, caption, sizeof(caption));
+            if (lvgl_port_lock(0)) {
+                face_set_notify_text(caption);
+                face_play_scene(notify_scene(notif_type));
+                lvgl_port_unlock();
+            }
+        }
+
         /* scenes: only over the plain idle face */
         portENTER_CRITICAL(&s_lock);
         if (s_poke_scene != FACE_SCENE_NONE) {
@@ -692,6 +828,10 @@ static void behaviour_loop(void)
             s_poke_scene = FACE_SCENE_NONE;
         }
         portEXIT_CRITICAL(&s_lock);
+        /* ball game with a friend: a leg starts over the plain idle face, like a scene */
+        ball_tick(now, !asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && !info_requested &&
+                           panel == PANEL_NONE && !face_scene_active() && pending_scene == FACE_SCENE_NONE,
+                  !asleep && manual == FACE_MOOD_COUNT);
         if (pending_scene != FACE_SCENE_NONE) {
             if (asleep || manual != FACE_MOOD_COUNT) {
                 pending_scene = FACE_SCENE_NONE;
@@ -712,12 +852,12 @@ static void behaviour_loop(void)
         }
 
         /* info screen */
-        bool show_info = info_requested;
+        bool show_info = info_requested && !notif_active;
         /* the setup AP credentials are always shown: they are needed to reach the page.
          * First boot (no home network saved): the QR codes cycle on their own. Home network
          * saved but out of reach: the info screen shows the AP, the QR codes need the 10 s hold. */
         if (!asleep && manual == FACE_MOOD_COUNT && mood == FACE_MOOD_IDLE && (cfg.info_auto || net.ap_on) &&
-            !face_scene_active() && panel == PANEL_NONE && (int32_t)(now - next_info) >= 0) {
+            !face_scene_active() && !ball_active() && panel == PANEL_NONE && (int32_t)(now - next_info) >= 0) {
             if (net.ap_on && net.state == NET_SETUP) {
                 panel = PANEL_QR_WIFI;
                 panel_until = now + QR_MS;
@@ -752,6 +892,12 @@ static void behaviour_loop(void)
         const uint8_t led_level = (uint8_t)(cfg.brightness * LED_MAX / 100);
         if (!cfg.led_on) {
             led_set(LED_OFF, 0, 0);
+        } else if ((int32_t)(notif_led_until - now) > 0) {
+            /* notification: the LED pulses (call: fast); at night dimmer */
+            const bool call = notif_led_type == NOTIFY_CALL;
+            const bool on = (now / (call ? 250 : 350)) % 2 == 0;
+            led_set(LED_SOLID, call ? NOTIF_RGB_CALL : notif_led_type == NOTIFY_MAIL ? NOTIF_RGB_MAIL : NOTIF_RGB_MESSAGE,
+                    on ? (night ? LED_NIGHT : led_level) : 0);
         } else if (net.ap_on) {
             led_set(LED_BLINK, LED_SETUP_RGB, LED_MAX);                 /* waiting to be configured */
         } else if (show_info) {

@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stdio.h>
 
 #include "display.h"
 #include "esp_random.h"
@@ -53,6 +54,7 @@ enum { GLASS_STRAW, GLASS_SIP, GLASS_SHINE, GLASS_CUP, GLASS_LINES };
 #define DRINK_MX         10     /* mouth position while drinking (gaze_x, mouth y) */
 #define DRINK_MY         46
 #define DRINK_COLOR      0xFF9F1C
+#define PEEK_DIR         (-1)   /* peek scene: side of the BOOT button on screen (-1 left, +1 right); TODO: check on the board */
 
 typedef enum {
     MOUTH_NONE = 0,
@@ -141,7 +143,17 @@ static lv_grad_dsc_t s_puff_grad[6];
 static lv_obj_t *s_word;        /* "prrr", "hic!", "brrr", "slurp", "burp!" */
 static lv_obj_t *s_glass[GLASS_LINES];
 static lv_obj_t *s_drink;       /* the drink inside the glass */
+static lv_obj_t *s_bubble;      /* bubble scene: thin-bordered circle, with a small shine as its child */
+static lv_obj_t *s_bshine;
 static lv_point_precise_t s_glass_pts[GLASS_LINES][4];
+/* notification scenes (mail / message / call): a small pool of hidden objects shared by all three */
+#define NOTE_LINES 8
+#define NOTE_DOTS  6
+static lv_obj_t *s_nline[NOTE_LINES];
+static lv_point_precise_t s_nline_pts[NOTE_LINES][5];
+static lv_obj_t *s_ndot[NOTE_DOTS];
+static lv_obj_t *s_nlbl;                /* caption: sender / "x3" */
+static char s_ntext[32];
 #define CONFETTI_N 18
 static lv_obj_t *s_confetti[CONFETTI_N];
 static struct {
@@ -400,9 +412,17 @@ static const uint32_t s_scene_ms[FACE_SCENE_COUNT] = {
     [FACE_SCENE_HICCUP] = 4300,
     [FACE_SCENE_SHIVER] = 3400,
     [FACE_SCENE_DRINK] = 7700,
+    [FACE_SCENE_CUCKOO] = 3300,
+    [FACE_SCENE_BUBBLE] = 5000,
+    [FACE_SCENE_PEEK] = 3500,
+    [FACE_SCENE_NOTIFY_MAIL] = 4000,
+    [FACE_SCENE_NOTIFY_MESSAGE] = 4200,
+    [FACE_SCENE_NOTIFY_CALL] = 20000,
+    [FACE_SCENE_BALL] = 4300,
 };
 static const char *const s_scene_names[FACE_SCENE_COUNT] = {
-    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze", "roll", "read", "fart", "confetti", "hiccup", "shiver", "drink",
+    "none", "yawn", "stretch", "look_around", "fly", "doze", "dizzy", "sneeze", "roll", "read", "fart", "confetti", "hiccup", "shiver", "drink", "cuckoo", "bubble", "peek",
+    "notify_mail", "notify_message", "notify_call", "ball",
 };
 
 /* value of a segment [t0,t1] going a -> b, eased; outside: clamped */
@@ -500,6 +520,81 @@ static void straw_piece(const lv_point_precise_t *p, float a, float b)
     }
     glass_line(GLASS_SIP, out, n);
 }
+
+/* ---- notification scenes: helpers ---- */
+
+#define NOTE_GMAIL_RED    0xEA4335
+#define NOTE_GMAIL_BLUE   0x4285F4
+#define NOTE_GMAIL_GREEN  0x34A853
+#define NOTE_GMAIL_YELLOW 0xFBBC04
+#define NOTE_CALL_GREEN   0x34C759
+
+static void note_style(int i, int w, uint32_t color)
+{
+    lv_obj_set_style_line_width(s_nline[i], w, 0);
+    lv_obj_set_style_line_color(s_nline[i], lv_color_hex(color), 0);
+}
+
+/* line `i` through the relative points, around the screen position (ox, oy) */
+static void note_line(int i, const lv_point_precise_t *rel, int n, int32_t ox, int32_t oy)
+{
+    lv_obj_invalidate(s_nline[i]);
+    for (int k = 0; k < n; k++) {
+        s_nline_pts[i][k] = (lv_point_precise_t){rel[k].x + ox, rel[k].y + oy};
+    }
+    lv_line_set_points(s_nline[i], s_nline_pts[i], n);
+    lv_obj_remove_flag(s_nline[i], LV_OBJ_FLAG_HIDDEN);
+}
+
+static void note_hide_all(void)
+{
+    for (int i = 0; i < NOTE_LINES; i++) {
+        lv_obj_add_flag(s_nline[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < NOTE_DOTS; i++) {
+        lv_obj_add_flag(s_ndot[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_add_flag(s_nlbl, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* a half-sine pulse of height `amp` between start and start+len (0 outside) */
+static int32_t pulse_at(uint32_t t, uint32_t start, uint32_t len, int32_t amp)
+{
+    if (t < start || t >= start + len) {
+        return 0;
+    }
+    return (int32_t)(amp * sinf(3.14159265f * (float)(t - start) / (float)len));
+}
+
+/* the eyes as boxes of colour `c` morphed by m (0..1000) from the mood colour, with a new corner radius */
+static void note_eyes(const mood_style_t *st, uint32_t c, int32_t m, int32_t radius)
+{
+    const lv_color_t mixed = lv_color_mix(lv_color_hex(c), lv_color_hex(col(st)), (uint8_t)(m * 255 / 1000));
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_color(s_eye[i], mixed, 0);
+        lv_obj_set_style_radius(s_eye[i], st->radius + (radius - st->radius) * m / 1000, 0);
+    }
+}
+
+/* the caption, faded in and out over the scene */
+static void note_caption(uint32_t t, uint32_t from, uint32_t to)
+{
+    if (!s_ntext[0] || t < from || t >= to) {
+        lv_obj_add_flag(s_nlbl, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const int32_t in = seg(t, from, from + 250, 0, 255), out = seg(t, to - 250, to, 255, 0);
+    lv_obj_set_style_text_opa(s_nlbl, (lv_opa_t)(in < out ? in : out), 0);
+    lv_obj_remove_flag(s_nlbl, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void note_start(face_scene_t scene);
+/* ball game leg (face_ball_setup) */
+#define BALL_D           16     /* diameter */
+#define BALL_FLOOR       64     /* centre height of the ball on the "floor", from the screen centre */
+#define BALL_BOUNCE_MS   640
+static int8_t s_ball_from, s_ball_to;
+static uint32_t s_ball_color = 0xFFA030;
 
 static void scene_frame(uint32_t t)
 {
@@ -1015,6 +1110,299 @@ static void scene_frame(uint32_t t)
         s_blink = (t > 7350 && t < 7550) ? seg(t, 7350, 7450, 0, 1000) - seg(t, 7450, 7550, 0, 1000) : 0;
         break;
     }
+    case FACE_SCENE_CUCKOO: {
+        /* peek-a-boo: the eyes duck below the screen edge, rise a little to tease, duck again,
+         * then pop up wide with "cucu'!" and a big smile */
+        const int32_t hid = y0 + 110;
+        int32_t y;
+        if (t < 350) {
+            y = seg(t, 0, 350, y0, hid);
+        } else if (t < 800) {
+            y = hid;
+        } else if (t < 1000) {
+            y = seg(t, 800, 1000, hid, y0 + 62);
+        } else if (t < 1300) {
+            y = y0 + 62;
+        } else if (t < 1450) {
+            y = seg(t, 1300, 1450, y0 + 62, hid);
+        } else if (t < 1900) {
+            y = hid;
+        } else if (t < 2100) {
+            y = seg(t, 1900, 2100, hid, y0 - 14);
+        } else {
+            y = seg(t, 2100, 2350, y0 - 14, y0);
+        }
+        s_base_y = y;
+        s_gaze_x = s_gaze_y = 0;
+        s_eye_h[0] = s_eye_h[1] = t < 1900 ? h0 : t < 2100 ? seg(t, 1900, 2100, h0, h0 * 125 / 100)
+                                                           : seg(t, 2100, 2500, h0 * 125 / 100, h0);
+        s_eye_w = t < 1900 ? w0 : t < 2100 ? seg(t, 1900, 2100, w0, w0 * 11 / 10) : seg(t, 2100, 2500, w0 * 11 / 10, w0);
+        if (t >= 1950 && t < 3000) {
+            lv_obj_set_size(s_mouth, 56, 56);
+            lv_arc_set_angles(s_mouth, 20, 160);
+            lv_obj_set_style_arc_color(s_mouth, lv_color_hex(col(st)), LV_PART_INDICATOR);
+            s_mouth_y = 18 + y - y0;
+            lv_obj_remove_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_style_text_opa(s_word, (lv_opa_t)(t < 2700 ? 230 : seg(t, 2700, 3000, 230, 0)), 0);
+            lv_obj_align(s_word, LV_ALIGN_CENTER, 98 + ((t / 70) % 2 ? 1 : -1), -48 - (int32_t)(t - 1950) / 60);
+            lv_obj_remove_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_mouth, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_blink = (t > 3000 && t < 3200) ? seg(t, 3000, 3100, 0, 1000) - seg(t, 3100, 3200, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_BUBBLE: {
+        /* small "o" mouth, a bubble grows in front of it, detaches, floats up wobbling (the eyes
+         * follow it), pops into six dots (the idle confetti pieces), surprised blink */
+        int32_t d = 0, bx = 0, by = 0;
+        if (t >= 500 && t < 3900) {
+            if (t < 1900) {
+                d = seg(t, 500, 1900, 6, 56);
+                by = 48 - d / 2;
+            } else {
+                d = 56;
+                by = seg(t, 2100, 3900, 20, -52);
+                bx = seg(t, 2100, 3900, 0, 18) + (int32_t)(14.0f * sinf((t - 1900) / 240.0f));
+            }
+            lv_obj_set_size(s_bubble, d, d);
+            lv_obj_align(s_bubble, LV_ALIGN_CENTER, bx, by);
+            lv_obj_set_size(s_bshine, d / 6 + 2, d / 6 + 2);
+            lv_obj_align(s_bshine, LV_ALIGN_TOP_LEFT, d / 5, d / 5);
+            lv_obj_remove_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (t >= 3900 && t < 4350) {                  /* pop: dots fly outwards and shrink */
+            const int32_t pt = (int32_t)t - 3900;
+            const int32_t pcx = 18, pcy = -52;
+            for (int i = 0; i < 6; i++) {
+                const float a = i * 3.14159265f / 3.0f + 0.4f;
+                const float r = 28.0f + pt * 0.07f;
+                const int32_t sz = 6 - pt / 100;
+                lv_obj_set_size(s_confetti[i], sz, sz);
+                lv_obj_align(s_confetti[i], LV_ALIGN_CENTER, pcx + (int32_t)(r * cosf(a)), pcy + (int32_t)(r * sinf(a)));
+                lv_obj_remove_flag(s_confetti[i], LV_OBJ_FLAG_HIDDEN);
+            }
+        } else {
+            for (int i = 0; i < 6; i++) {
+                lv_obj_add_flag(s_confetti[i], LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+        /* eyes: look at the mouth, then follow the bubble, then surprised */
+        int32_t gx = 0, gy = t < 500 ? seg(t, 0, 400, 0, 6) : 8;
+        if (t >= 1900 && t < 3900) {
+            gx = clamp32(bx / 2, -22, 22);
+            gy = clamp32(by / 3, -24, 10);
+        } else if (t >= 3900) {
+            gx = seg(t, 3900, 4200, 18 / 2, 0);
+            gy = seg(t, 3900, 4200, -17, 0);
+        }
+        s_gaze_x = gx;
+        s_gaze_y = gy;
+        s_eye_w = w0;
+        s_eye_h[0] = s_eye_h[1] = t < 3900 ? h0 : t < 4200 ? seg(t, 3900, 4000, h0, h0 * 125 / 100)
+                                                          : seg(t, 4200, 4600, h0 * 125 / 100, h0);
+        s_base_y = y0;
+        int32_t m = 0;
+        if (t < 500) {
+            m = seg(t, 100, 500, 0, 10);
+        } else if (t < 1900) {
+            m = 10 + (int32_t)(2.0f * sinf(t / 90.0f));
+        } else if (t < 2150) {
+            m = seg(t, 1900, 2150, 10, 0);
+        } else if (t >= 3900 && t < 4400) {
+            m = 14;
+        }
+        o_mouth(m, col(st));
+        s_blink = (t > 4650 && t < 4850) ? seg(t, 4650, 4750, 0, 1000) - seg(t, 4750, 4850, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_PEEK: {
+        /* a glance down towards the BOOT button, a stare with a "?", then back to the user with
+         * hopeful (slightly sad) eyes */
+        int32_t gx, gy;
+        if (t < 300) {
+            gx = gy = 0;
+        } else if (t < 600) {
+            gx = seg(t, 300, 600, 0, PEEK_DIR * 30);
+            gy = seg(t, 300, 600, 0, 14);
+        } else if (t < 2000) {
+            gx = PEEK_DIR * 30 + (t > 1000 ? ((t / 220) % 2 ? 1 : -1) : 0);
+            gy = 14;
+        } else {
+            gx = seg(t, 2000, 2300, PEEK_DIR * 30, 0);
+            gy = t < 2300 ? seg(t, 2000, 2300, 14, -3) : -3;
+        }
+        s_gaze_x = gx;
+        s_gaze_y = t < 3100 ? gy : seg(t, 3100, 3400, -3, 0);
+        const int32_t hh = t < 2000 ? seg(t, 300, 600, h0, h0 * 85 / 100)
+                         : t < 3100 ? seg(t, 2000, 2300, h0 * 85 / 100, h0 * 108 / 100)
+                                    : seg(t, 3100, 3400, h0 * 108 / 100, h0);
+        s_eye_h[0] = s_eye_h[1] = hh;
+        s_eye_w = w0;
+        s_base_y = y0;
+        const bool hope = t >= 2300 && t < 3100;
+        s_lid_angle = t < 2000 ? 0 : t < 2300 ? seg(t, 2000, 2300, 0, -12) : t < 3100 ? -12 : seg(t, 3100, 3400, -12, 0);
+        s_lid_drop[0] = s_lid_drop[1] = hope ? 10 : t < 2300 && t >= 2000 ? seg(t, 2000, 2300, 0, 10)
+                                              : t >= 3100 ? seg(t, 3100, 3400, 10, 0) : 0;
+        if (t >= 900 && t < 2000) {
+            lv_obj_set_style_text_opa(s_word, (lv_opa_t)(t < 1700 ? 200 : seg(t, 1700, 2000, 200, 0)), 0);
+            lv_obj_align(s_word, LV_ALIGN_CENTER, PEEK_DIR * 100, 20 - (int32_t)(t - 900) / 40);
+            lv_obj_remove_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_word, LV_OBJ_FLAG_HIDDEN);
+        }
+        s_blink = (t > 3150 && t < 3350) ? seg(t, 3150, 3250, 0, 1000) - seg(t, 3250, 3350, 0, 1000) : 0;
+        break;
+    }
+    case FACE_SCENE_NOTIFY_MAIL: {
+        /* the eyes morph into two white envelopes (red flap, blue / green / yellow edges),
+         * hop twice, then turn back into eyes */
+        const int32_t m = t < 300 ? seg(t, 0, 300, 0, 1000) : t < 3600 ? 1000 : seg(t, 3600, 4000, 1000, 0);
+        s_eye_w = w0 + (64 - w0) * m / 1000;
+        s_eye_h[0] = s_eye_h[1] = h0 + (46 - h0) * m / 1000;
+        s_gaze_x = s_gaze_y = 0;
+        s_base_y = y0 - pulse_at(t, 450, 450, 14) - pulse_at(t, 1500, 400, 9) - pulse_at(t, 2600, 400, 9);
+        note_eyes(st, 0xFFFFFF, m, 6);
+        if (t >= 300 && t < 3600) {
+            static const lv_point_precise_t bar_l[2] = {{-29, -19}, {-29, 18}}, bar_r[2] = {{29, -19}, {29, 18}};
+            static const lv_point_precise_t bar_b[2] = {{-24, 19}, {24, 19}};
+            static const lv_point_precise_t flap[3] = {{-29, -19}, {0, 3}, {29, -19}};
+            for (int i = 0; i < 2; i++) {
+                const int32_t ox = DISPLAY_CX + (i ? 1 : -1) * EYE_SPACING;
+                const int32_t oy = DISPLAY_CY + s_base_y;
+                note_line(i * 4, bar_l, 2, ox, oy);
+                note_line(i * 4 + 1, bar_r, 2, ox, oy);
+                note_line(i * 4 + 2, bar_b, 2, ox, oy);
+                note_line(i * 4 + 3, flap, 3, ox, oy);
+            }
+        } else {
+            note_hide_all();
+        }
+        note_caption(t, 500, 3600);
+        break;
+    }
+    case FACE_SCENE_NOTIFY_MESSAGE: {
+        /* the eyes morph into two chat bubbles with a tail; three dots "type" in each */
+        const int32_t m = t < 300 ? seg(t, 0, 300, 0, 1000) : t < 3800 ? 1000 : seg(t, 3800, 4200, 1000, 0);
+        s_eye_w = w0 + (64 - w0) * m / 1000;
+        s_eye_h[0] = s_eye_h[1] = h0 + (46 - h0) * m / 1000;
+        s_gaze_x = s_gaze_y = 0;
+        s_base_y = y0 - pulse_at(t, 450, 450, 12) - pulse_at(t, 2700, 400, 8);
+        note_eyes(st, 0xFFFFFF, m, 16);
+        if (t >= 300 && t < 3800) {
+            static const lv_point_precise_t tail[2] = {{12, 17}, {22, 33}};
+            for (int i = 0; i < 2; i++) {
+                const int32_t dir = i ? 1 : -1;
+                const lv_point_precise_t rel[2] = {{tail[0].x * dir, tail[0].y}, {tail[1].x * dir, tail[1].y}};
+                note_line(i, rel, 2, DISPLAY_CX + dir * EYE_SPACING, DISPLAY_CY + s_base_y);
+                for (int k = 0; k < 3; k++) {
+                    /* typing: the dots jump one after the other */
+                    const float ph = sinf(6.2831853f * ((float)(t % 1100) / 1100.0f - 0.16f * k));
+                    const int32_t dy = t >= 600 && ph > 0 ? (int32_t)(-6.0f * ph) : 0;
+                    lv_obj_t *d = s_ndot[i * 3 + k];
+                    lv_obj_align(d, LV_ALIGN_CENTER, dir * EYE_SPACING + (k - 1) * 16, s_base_y + 1 + dy);
+                    if (t >= 500) {
+                        lv_obj_remove_flag(d, LV_OBJ_FLAG_HIDDEN);
+                    }
+                }
+            }
+        } else {
+            note_hide_all();
+        }
+        note_caption(t, 500, 3800);
+        break;
+    }
+    case FACE_SCENE_NOTIFY_CALL: {
+        /* the phone rings: wide eyes jitter, a green handset shakes with ring waves; vibrates
+         * for 1.1 s, rests 0.7 s, until the scene is stopped (call answered) or 20 s pass */
+        const int32_t m = t < 250 ? seg(t, 0, 250, 0, 1000) : t < 19600 ? 1000 : seg(t, 19600, 20000, 1000, 0);
+        const bool buzz = t >= 250 && t < 19600 && (t % 1800) < 1100;
+        s_eye_w = w0 + (60 - w0) * m / 1000;
+        s_eye_h[0] = s_eye_h[1] = h0 + (64 - h0) * m / 1000;
+        s_gaze_x = buzz ? ((t / 35) % 2 ? 4 : -4) : 0;
+        s_gaze_y = buzz ? ((t / 50) % 2 ? 1 : -1) : 0;
+        s_base_y = y0 - 4 * m / 1000;
+        note_eyes(st, 0xFFFFFF, 0, 16);     /* keeps the mood colour and its corner radius */
+        for (int i = 0; i < 2; i++) {
+            lv_obj_set_style_radius(s_eye[i], 16 * m / 1000 + st->radius * (1000 - m) / 1000, 0);
+        }
+        if (t >= 250 && t < 19600) {
+            static const lv_point_precise_t body[4] = {{-12, -16}, {-12, -2}, {-2, 9}, {12, 15}};
+            static const lv_point_precise_t ear[2] = {{-14, -17}, {-3, -17}}, mouth[2] = {{12, 16}, {14, 6}};
+            static const lv_point_precise_t wave_l[3] = {{-27, -11}, {-33, 0}, {-27, 11}};
+            static const lv_point_precise_t wave_r[3] = {{27, -11}, {33, 0}, {27, 11}};
+            const int32_t sx = buzz ? ((t / 30) % 2 ? 4 : -4) : 0;
+            const int32_t sy = buzz ? -2 : 0;
+            const int32_t ox = DISPLAY_CX + sx, oy = DISPLAY_CY + s_base_y + sy + 4;
+            note_line(0, body, 4, ox, oy);
+            note_line(1, ear, 2, ox, oy);
+            note_line(2, mouth, 2, ox, oy);
+            if (buzz) {
+                note_line(3, wave_l, 3, ox, oy);
+                note_line(4, wave_r, 3, ox, oy);
+            } else {
+                lv_obj_add_flag(s_nline[3], LV_OBJ_FLAG_HIDDEN);
+                lv_obj_add_flag(s_nline[4], LV_OBJ_FLAG_HIDDEN);
+            }
+        } else {
+            note_hide_all();
+        }
+        note_caption(t, 300, 19600);
+        break;
+    }
+    case FACE_SCENE_BALL: {
+        /* the ball comes in (dropped from above, or from the friend's side), bounces about,
+         * then rolls off towards the friend or, caught, bounces to a stop; the eyes follow it */
+        const int32_t from = s_ball_from, to = s_ball_to;
+        const float start_x = from ? from * 180.0f : -24.0f;
+        const float in_x = from ? from * 55.0f : -24.0f;
+        const float mid_x = to ? -to * 45.0f : 0.0f;          /* a wind-up away from the exit */
+        float bx, by;
+        if (t < 1000) {
+            bx = (float)seg(t, 0, 1000, (int32_t)start_x, (int32_t)in_x);
+        } else if (t < 2900) {
+            const float p = (t - 1000) / 1900.0f;
+            bx = in_x + (mid_x - in_x) * p + 32.0f * sinf(p * 6.2832f);
+        } else if (to) {
+            const float p = (t - 2900) / (float)(FACE_BALL_EXIT_MS - 2900);
+            bx = mid_x + (to * 190.0f - mid_x) * p * (0.4f + 0.6f * p);   /* speeding up */
+        } else {
+            bx = mid_x;
+        }
+        /* bounces: a parabola per bounce; it comes in from a side mid-air, from above falling */
+        float height = 62.0f;
+        uint32_t tb = from ? t + BALL_BOUNCE_MS / 2 : t;
+        if (!to && t > 2500) {
+            height = t >= 3600 ? 0.0f : 62.0f * (3600 - t) / 1100.0f;    /* caught: it settles */
+        }
+        float f = 0.5f;                                      /* bounce phase, 0/1 = on the floor */
+        if (!from && t < 450) {
+            const float q = t / 450.0f;
+            by = -110.0f + (BALL_FLOOR + 110.0f) * q * q;     /* falling in from the top */
+        } else {
+            if (!from) {
+                tb = t - 450;
+            }
+            f = (tb % BALL_BOUNCE_MS) / (float)BALL_BOUNCE_MS;
+            by = BALL_FLOOR - height * 4.0f * f * (1.0f - f);
+        }
+        const bool squash = height > 8.0f && (f < 0.06f || f > 0.94f);
+        if (bx > -175.0f && bx < 175.0f) {
+            small_dot((int32_t)bx, (int32_t)by + (squash ? 2 : 0), squash ? BALL_D + 4 : BALL_D,
+                      squash ? BALL_D - 4 : BALL_D, s_ball_color);
+        } else {
+            lv_obj_add_flag(s_fly, LV_OBJ_FLAG_HIDDEN);       /* off screen: "in flight" */
+        }
+        s_gaze_x = clamp32((int32_t)(bx * 0.22f), -34, 34);
+        s_gaze_y = clamp32((int32_t)((by - s_base_y) * 0.25f), -16, 16);
+        if (!to && t >= 3700) {                              /* caught: a pleased blink */
+            s_blink = t < 3950 ? seg(t, 3700, 3820, 0, 1000) - seg(t, 3820, 3950, 0, 1000) : 0;
+        }
+        break;
+    }
     default:
         break;
     }
@@ -1026,6 +1414,7 @@ static void scene_stop(void)
     if (s_scene == FACE_SCENE_NONE) {
         return;
     }
+    const face_scene_t prev = s_scene;
     s_scene = FACE_SCENE_NONE;
     if (s_scene_timer) {
         lv_timer_pause(s_scene_timer);
@@ -1042,8 +1431,17 @@ static void scene_stop(void)
         lv_obj_add_flag(s_confetti[i], LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_add_flag(s_drink, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
     for (int i = 0; i < GLASS_LINES; i++) {
         lv_obj_add_flag(s_glass[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    note_hide_all();
+    if (face_scene_is_notification(prev)) {
+        /* the notification scenes recolour the eyes: back to the mood style */
+        for (int i = 0; i < 2; i++) {
+            lv_obj_set_style_bg_color(s_eye[i], lv_color_hex(col(&s_styles[s_mood])), 0);
+            lv_obj_set_style_radius(s_eye[i], s_styles[s_mood].radius, 0);
+        }
     }
     for (int i = 0; i < 2; i++) {
         lv_obj_remove_flag(s_lid[i], LV_OBJ_FLAG_HIDDEN);
@@ -1194,6 +1592,45 @@ void face_create(lv_obj_t *parent)
         lv_obj_set_style_line_rounded(s_glass[i], true, 0);
         lv_obj_add_flag(s_glass[i], LV_OBJ_FLAG_HIDDEN);
     }
+    /* bubble: transparent circle with a thin border and a small shine (2 objects) */
+    s_bubble = lv_obj_create(s_face);
+    lv_obj_remove_style_all(s_bubble);
+    lv_obj_set_style_bg_opa(s_bubble, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_bubble, 2, 0);
+    lv_obj_set_style_border_color(s_bubble, lv_color_hex(0xCFEFFF), 0);
+    lv_obj_set_style_border_opa(s_bubble, 230, 0);
+    lv_obj_set_style_radius(s_bubble, LV_RADIUS_CIRCLE, 0);
+    lv_obj_add_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
+    s_bshine = lv_obj_create(s_bubble);
+    lv_obj_remove_style_all(s_bshine);
+    lv_obj_set_style_bg_opa(s_bshine, 190, 0);
+    lv_obj_set_style_bg_color(s_bshine, lv_color_white(), 0);
+    lv_obj_set_style_radius(s_bshine, LV_RADIUS_CIRCLE, 0);
+    /* notification scenes: hidden pool (8 lines, 6 dots, 1 caption), restyled when a scene starts */
+    for (int i = 0; i < NOTE_LINES; i++) {
+        s_nline[i] = lv_line_create(s_face);
+        lv_obj_set_pos(s_nline[i], 0, 0);
+        lv_obj_set_style_line_rounded(s_nline[i], true, 0);
+        lv_obj_add_flag(s_nline[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    for (int i = 0; i < NOTE_DOTS; i++) {
+        s_ndot[i] = lv_obj_create(s_face);
+        lv_obj_remove_style_all(s_ndot[i]);
+        lv_obj_set_size(s_ndot[i], 8, 8);
+        lv_obj_set_style_bg_opa(s_ndot[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(s_ndot[i], lv_color_hex(NOTE_GMAIL_BLUE), 0);
+        lv_obj_set_style_radius(s_ndot[i], LV_RADIUS_CIRCLE, 0);
+        lv_obj_add_flag(s_ndot[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    s_nlbl = lv_label_create(s_face);
+    lv_label_set_text_static(s_nlbl, s_ntext);
+    lv_label_set_long_mode(s_nlbl, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(s_nlbl, 170);
+    lv_obj_set_style_text_align(s_nlbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(s_nlbl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(s_nlbl, lv_color_white(), 0);
+    lv_obj_align(s_nlbl, LV_ALIGN_CENTER, 0, 70);
+    lv_obj_add_flag(s_nlbl, LV_OBJ_FLAG_HIDDEN);
     s_word = lv_label_create(s_face);
     lv_label_set_text(s_word, "prrr");
     lv_obj_set_style_text_font(s_word, &lv_font_montserrat_28, 0);
@@ -1314,11 +1751,57 @@ void face_play_scene(face_scene_t scene)
             s_conf[i].phase = lv_rand(0, 628) / 100.0f;
         }
     }
+    if (face_scene_is_notification(scene)) {
+        note_start(scene);
+    }
     /* the floating word of the scenes that have one */
-    lv_label_set_text_static(s_word, scene == FACE_SCENE_HICCUP ? "hic!" : scene == FACE_SCENE_SHIVER ? "brrr" : "prrr");
+    lv_label_set_text_static(s_word, scene == FACE_SCENE_HICCUP ? "hic!" : scene == FACE_SCENE_SHIVER ? "brrr"
+                                   : scene == FACE_SCENE_CUCKOO ? "cucu'!" : scene == FACE_SCENE_PEEK ? "?" : "prrr");
     lv_obj_set_style_text_color(s_word, lv_color_hex(scene == FACE_SCENE_SHIVER ? ICY : 0xFFFFFF), 0);
     lv_timer_resume(s_scene_timer);
     scene_frame(0);
+}
+
+void face_set_notify_text(const char *text)
+{
+    snprintf(s_ntext, sizeof(s_ntext), "%s", text ? text : "");
+}
+
+/* restyle the pooled objects for a notification scene */
+static void note_start(face_scene_t scene)
+{
+    lv_label_set_text_static(s_nlbl, s_ntext);     /* refresh after the text changed */
+    if (scene == FACE_SCENE_NOTIFY_MAIL) {
+        for (int i = 0; i < 2; i++) {
+            note_style(i * 4, 6, NOTE_GMAIL_BLUE);
+            note_style(i * 4 + 1, 6, NOTE_GMAIL_GREEN);
+            note_style(i * 4 + 2, 4, NOTE_GMAIL_YELLOW);
+            note_style(i * 4 + 3, 5, NOTE_GMAIL_RED);
+        }
+    } else if (scene == FACE_SCENE_NOTIFY_MESSAGE) {
+        note_style(0, 9, 0xFFFFFF);
+        note_style(1, 9, 0xFFFFFF);
+    } else {
+        note_style(0, 9, NOTE_CALL_GREEN);
+        note_style(1, 15, NOTE_CALL_GREEN);
+        note_style(2, 15, NOTE_CALL_GREEN);
+        note_style(3, 4, 0xFFFFFF);
+        note_style(4, 4, 0xFFFFFF);
+    }
+}
+
+void face_ball_setup(int from, int to)
+{
+    s_ball_from = (int8_t)(from < 0 ? -1 : from > 0 ? 1 : 0);
+    s_ball_to = (int8_t)(to < 0 ? -1 : to > 0 ? 1 : 0);
+    /* a colour that stands out from the pet: light blue for warm pets, orange otherwise */
+    const uint32_t r = s_pet_color >> 16 & 0xFF, b = s_pet_color & 0xFF;
+    s_ball_color = r > b ? 0x4FC3FF : 0xFFA030;
+}
+
+face_scene_t face_scene_current(void)
+{
+    return s_scene;
 }
 
 bool face_scene_active(void)

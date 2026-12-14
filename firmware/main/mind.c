@@ -486,6 +486,20 @@ void mind_friend(const char *name, bool first, int32_t away_s)
     diary_add(text);
 }
 
+/* played with a friend: fun and company, a little tiring; one diary line per game */
+void mind_played_with(const char *name, bool ball)
+{
+    portENTER_CRITICAL(&s_lock);
+    s_st.fun = clampf(s_st.fun + (ball ? 20.0f : 15.0f));
+    s_st.affection = clampf(s_st.affection + 6.0f * tm(MIND_TRAIT_SOCIAL));
+    s_st.energy = clampf(s_st.energy - 3.0f);
+    s_dirty = true;
+    portEXIT_CRITICAL(&s_lock);
+    char text[48];
+    snprintf(text, sizeof(text), ball ? "Ho giocato a palla con %s" : "Ho giocato con %s", name);
+    diary_add(text);
+}
+
 /* ---- choices ---- */
 
 face_mood_t mind_pick_mood(const weather_t *w)
@@ -557,8 +571,10 @@ face_scene_t mind_pick_scene(void)
     const int fart = 2;                                 /* rare, on purpose */
     const int hiccup = 3;
     const int drink = 4;
+    const int bubble = st.fun > 60 ? 14 : 6;            /* playful when entertained */
+    const int peek = st.affection < 35 ? 16 : st.affection < 60 ? 6 : 2;   /* wants to be pressed */
     const int none = (int)(90 / lively);
-    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + doze + sneeze + roll + read + fart + hiccup + drink + none));
+    int r = (int)(esp_random() % (uint32_t)(yawn + stretch + look + fly + doze + sneeze + roll + read + fart + hiccup + drink + bubble + peek + none));
     if ((r -= yawn) < 0) {
         return FACE_SCENE_YAWN;
     }
@@ -591,6 +607,12 @@ face_scene_t mind_pick_scene(void)
     }
     if ((r -= drink) < 0) {
         return FACE_SCENE_DRINK;
+    }
+    if ((r -= bubble) < 0) {
+        return FACE_SCENE_BUBBLE;
+    }
+    if ((r -= peek) < 0) {
+        return FACE_SCENE_PEEK;
     }
     return FACE_SCENE_NONE;
 }
@@ -655,10 +677,14 @@ void mind_get_memories(mind_memories_t *out)
     portEXIT_CRITICAL(&s_lock);
 }
 
-void mind_personality_text(char *out, size_t size)
+void mind_personality_text_lang(char *out, size_t size, bool en)
 {
-    static const char *const hi[MIND_TRAIT_COUNT] = {"vivace", "affettuoso", "dormiglione", "curioso"};
-    static const char *const lo[MIND_TRAIT_COUNT] = {"pacato", "indipendente", "instancabile", "tranquillo"};
+    static const char *const hi_it[MIND_TRAIT_COUNT] = {"vivace", "affettuoso", "dormiglione", "curioso"};
+    static const char *const lo_it[MIND_TRAIT_COUNT] = {"pacato", "indipendente", "instancabile", "tranquillo"};
+    static const char *const hi_en[MIND_TRAIT_COUNT] = {"lively", "affectionate", "sleepy", "curious"};
+    static const char *const lo_en[MIND_TRAIT_COUNT] = {"calm", "independent", "tireless", "easygoing"};
+    const char *const *hi = en ? hi_en : hi_it;
+    const char *const *lo = en ? lo_en : lo_it;
     out[0] = '\0';
     for (int i = 0; i < MIND_TRAIT_COUNT; i++) {
         const char *w = s_st.trait[i] > 62 ? hi[i] : s_st.trait[i] < 38 ? lo[i] : NULL;
@@ -670,7 +696,21 @@ void mind_personality_text(char *out, size_t size)
         }
     }
     if (!out[0]) {
-        strlcpy(out, "equilibrato", size);
+        strlcpy(out, en ? "balanced" : "equilibrato", size);
+    }
+}
+
+void mind_personality_text(char *out, size_t size)
+{
+    mind_personality_text_lang(out, size, false);
+}
+
+const char *mind_stage_name_en(mind_stage_t stage)
+{
+    switch (stage) {
+    case MIND_STAGE_PUP:   return "puppy";
+    case MIND_STAGE_YOUNG: return "young";
+    default:               return "adult";
     }
 }
 

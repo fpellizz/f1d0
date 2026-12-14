@@ -396,6 +396,10 @@ esp_err_t net_start(void (*on_connected)(void))
     set_ap(!s_sta_enabled);
     net_set_hostname(cfg.name);     /* before the first DHCP request */
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "wifi start");
+    const esp_err_t ps = esp_wifi_set_ps(NET_WIFI_PS);
+    if (ps != ESP_OK) {
+        ESP_LOGW(TAG, "power save: %s", esp_err_to_name(ps));
+    }
 
     esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
     sntp.sync_cb = on_time_sync;
@@ -518,5 +522,29 @@ void net_get(net_status_t *out)
         if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
             out->rssi = ap.rssi;
         }
+    }
+}
+
+const char *net_reason_text_en(uint8_t reason)
+{
+    switch (reason) {
+    case 0: return "";
+    case WIFI_REASON_NO_AP_FOUND:
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+    case WIFI_REASON_NO_AP_FOUND_IN_RSSI_THRESHOLD:
+        return "network not found (2.4 GHz only)";
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_MIC_FAILURE:
+        return "wrong password?";
+    case WIFI_REASON_ASSOC_FAIL:
+    case WIFI_REASON_CONNECTION_FAIL:
+        return "connection refused";
+    case WIFI_REASON_BEACON_TIMEOUT:
+        return "signal lost";
+    default:
+        return "Wi-Fi error";
     }
 }

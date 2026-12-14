@@ -45,12 +45,39 @@ typedef enum {
     FACE_SCENE_HICCUP,      /* three hiccups, each a jolt and a "hic!" */
     FACE_SCENE_SHIVER,      /* cold: icy eyes trembling, chattering teeth, "brrr" */
     FACE_SCENE_DRINK,       /* sips from a glass with a straw, "slurp", then a "burp!" */
+    FACE_SCENE_CUCKOO,      /* peek-a-boo: eyes duck out of view, tease, pop up with "cucu'!" */
+    FACE_SCENE_BUBBLE,      /* blows a soap bubble, watches it float up wobbling, it pops */
+    FACE_SCENE_PEEK,        /* glances at the BOOT button, "?", then looks back hopefully */
+    /* phone notifications: queued by notify.c, never random, never copied by friends */
+    FACE_SCENE_NOTIFY_MAIL,     /* the eyes become two envelopes (white, red flap, coloured edges) */
+    FACE_SCENE_NOTIFY_MESSAGE,  /* the eyes become two chat bubbles with "typing" dots */
+    FACE_SCENE_NOTIFY_CALL,     /* eyes jitter, a handset shakes, ring waves; lasts until stopped (20 s max) */
+    FACE_SCENE_BALL,        /* one leg of a ball game with a friend: see face_ball_setup() */
     FACE_SCENE_COUNT,
 } face_scene_t;
+
+/** True for the notification scenes: they are not part of the surprise / idle / friend pools. */
+static inline bool face_scene_is_notification(face_scene_t s)
+{
+    return s >= FACE_SCENE_NOTIFY_MAIL && s <= FACE_SCENE_NOTIFY_CALL;
+}
+
+/** Small caption (ASCII, e.g. sender and "x3") drawn at the bottom during the next notification
+ *  scene; empty or NULL = none. Call before face_play_scene(), LVGL lock held. */
+void face_set_notify_text(const char *text);
 
 /** Play a short scripted scene over the current (idle) face; any face_set_mood() aborts it.
  *  Call with the LVGL lock held. */
 void face_play_scene(face_scene_t scene);
+
+/** Next FACE_SCENE_BALL leg: the ball comes in from `from` (-1 left, +1 right, 0 = dropped
+ *  from above) and leaves towards `to` (-1 left, +1 right, 0 = caught: it bounces to a stop).
+ *  It is off screen FACE_BALL_EXIT_MS after the start. Call with the LVGL lock held. */
+void face_ball_setup(int from, int to);
+#define FACE_BALL_EXIT_MS 3700
+
+/** Scene running now, FACE_SCENE_NONE if none (thread-safe read). */
+face_scene_t face_scene_current(void);
 
 /** A scene is running (thread-safe read). */
 bool face_scene_active(void);

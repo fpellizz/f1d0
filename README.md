@@ -21,7 +21,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 ## Features
 
 - 🎭 **Face and moods**: animated eyes with blinks, glances and eyelids; 9 moods (`idle`, `happy`, `surprised`, `sleepy`, `angry`, `sad`, `wink`, `suspicious`, `love`).
-- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly, nod off on its feet, get dizzy after playing, sneeze when it starts raining, roll across the screen, read a book, hiccup, shiver in the cold, throw confetti for milestones, sip a drink through a straw (and burp), and the occasional rainbow toot (counted on the stats card); "Z" floating up while it sleeps.
+- 🎬 **Autonomous scenes**: yawn, stretch, look around, chase a fly, nod off on its feet, get dizzy after playing, sneeze when it starts raining, roll across the screen, read a book, hiccup, shiver in the cold, throw confetti for milestones, sip a drink through a straw (and burp), blow a soap bubble, glance at the button hoping for a pet, peek-a-boo when your phone arrives, and the occasional rainbow toot (counted on the stats card); "Z" floating up while it sleeps.
 - 🔋 **Needs and naps**: energy, affection and fun drift over time and are saved to flash (time spent powered off is accounted for after the next clock sync). When tired it takes naps.
 - 🎲 **Personality**: vivacity, affection, sleepiness and curiosity are drawn at birth and bias everything it does.
 - 🌱 **Age stages**: baby, young, adult.
@@ -34,6 +34,10 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 - 🔐 **Saved Wi-Fi networks**: passwords are encrypted at rest with AES-256-GCM. This protects against someone reading a dump of the flash; it does **not** protect against someone who physically holds the board, since the key lives on the same device.
 - 🐱 **Pick its animal** for the web app (kitten, puppy, chick, koala, monkey, bunny, panda, hamster, fox, bear cub, penguin, piglet); the face follows the mood.
 - 👯 **Friends**: two or more F1d0 in the same room find each other over Bluetooth. Introduce them from the web app (Settings → Friends) and they greet each other when they meet (the first time with hearts and a rainbow, and a diary entry), keep each other company, and catch each other's yawns, sneezes, toots, hiccups, drinks and confetti parties.
+- 🏐 **Play together**: a double press on one pet invites its friends nearby to play too; from the web app you can throw a **ball** that bounces from one screen to the other (tell each pet on which side its friend sits).
+- 🔔 **Phone notifications**: mail, messages and incoming calls turn the eyes into envelopes, chat bubbles or a ringing handset (`POST /api/notify`, e.g. from an automation app on the phone). At night only the LED blinks; a button press silences it.
+- 🌍 **Display language**: Italian or English on the device too.
+- 🩺 **Wi-Fi health check**: if the router stops answering pings the pet rejoins the network, and restarts if that does not help.
 - 🎨 **Pick its colour**: ten swatches or any custom colour (too dark ones are brightened); eyes, mouth, LED and the web app accent follow it.
 - 🌐 **Web app** with 4 tabs (Pet, Memories, Settings, Info), Italian / English (from the browser language, switchable in Settings), and an add-to-home-screen shortcut.
 - ⬆️ **Firmware updates from the web app**: upload a `.bin` (app-only or the full release image) or let F1d0 download the latest GitHub release itself. The new firmware is installed only after you press the BOOT button on the board within 30 s, and if it fails to start the previous one comes back (rollback). Settings, memories and saved networks are kept.
@@ -50,7 +54,7 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 | Audio | I2S amplifier + speaker + microphone | Planned |
 | Battery (optional) | Single-cell Li-ion / LiPo with an external charger + 5 V boost module; the board has no battery circuit | Design notes only, **not tested**: see [docs/battery.md](docs/battery.md) |
 
-> The Waveshare documentation states 4 MB flash and Octal PSRAM. That is not true for the unit tested here (8 MB flash, no PSRAM).
+> The Waveshare documentation states 4 MB flash and Octal PSRAM. That is not true for the unit tested here (8 MB flash, no PSRAM). Some units may really have 4 MB: see [Which image for which board](#which-image-for-which-board).
 
 ### Pinout
 
@@ -98,12 +102,40 @@ idf.py -p /dev/ttyACM0 flash monitor
 | `ota_0`, `ota_1` | 3 MB each (two app slots for OTA updates) |
 | `storage` | 1.9 MB |
 
-### Or flash a prebuilt image
+### Which image for which board
 
-Each [release](https://github.com/fpellizz/f1d0/releases) has a full flash image (bootloader + partition table + app) for 8 MB boards; no ESP-IDF needed, only [esptool](https://github.com/espressif/esptool):
+The board's flash size decides which build to use. Check it first with [esptool](https://github.com/espressif/esptool):
 
 ```bash
-esptool --chip esp32c6 -p /dev/ttyACM0 write-flash 0x0 f1d0-vX.Y.Z-esp32c6-8MB.bin
+esptool --chip esp32c6 -p /dev/ttyACM0 flash-id     # look for "Detected flash size"
+```
+
+| Flash | Release asset | Build | Partitions |
+|---|---|---|---|
+| 8 MB | `f1d0-vX.Y.Z-esp32c6-8MB.bin` | default (`idf.py build`) | two 3 MB OTA slots + 1.9 MB `storage` |
+| 4 MB | `f1d0-vX.Y.Z-esp32c6-4MB.bin` | 4 MB variant (below) | two 1.94 MB OTA slots, no `storage` |
+
+Do not flash the 8 MB image on a 4 MB board (the second OTA slot would lie beyond the end of the flash) or the other way round (it works, but leaves 4 MB unused and OTA would then look for the 4 MB asset).
+
+**Building the 4 MB variant.** `firmware/sdkconfig.defaults.4mb` and `firmware/partitions-4mb.csv` are an overlay on the default configuration; the 8 MB build is unaffected. Use a separate build directory and sdkconfig so the two variants never mix:
+
+```bash
+cd firmware
+idf.py -B build-4mb -D SDKCONFIG=build-4mb/sdkconfig \
+       -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.4mb" build
+idf.py -B build-4mb -D SDKCONFIG=build-4mb/sdkconfig -p /dev/ttyACM0 flash monitor
+```
+
+An existing `build-4mb/sdkconfig` is not regenerated when the overlay changes: delete it (or use a new directory) after editing `sdkconfig.defaults.4mb`.
+
+To fit two OTA slots in 4 MB the variant trades some size for headroom: `-Os` instead of `-O2`-style speed optimization, silent assertions, log level WARN (no `INFO` lines on the serial console), unused LVGL widgets removed, TLS client only. The image is about 1.98 MB for a 1.94 MB slot, so there is little room left for new features; the firmware prints a "nearly full" warning at build time. OTA works the same way: the board downloads the asset with its own flash size in the name.
+
+### Or flash a prebuilt image
+
+Each [release](https://github.com/fpellizz/f1d0/releases) has a full flash image (bootloader + partition table + app) per flash size (see above); no ESP-IDF needed, only [esptool](https://github.com/espressif/esptool):
+
+```bash
+esptool --chip esp32c6 -p /dev/ttyACM0 write-flash 0x0 f1d0-vX.Y.Z-esp32c6-8MB.bin   # or ...-4MB.bin
 ```
 
 > The full image also covers the NVS area: flashing it **erases settings, the pet's memories and saved Wi-Fi networks**. To update a board and keep them, build from source and run `idf.py flash`, which writes each piece at its own offset and leaves NVS alone.
@@ -139,7 +171,7 @@ If the home network is unreachable for 45 seconds, the setup AP opens again (the
 - **Phone via Wi-Fi**: open the web app from the phone on your home network and tap "this is my phone".
 - **Night window**: configurable in the web app (default 23:00-07:00); it sleeps and only the button wakes it for a minute.
 - With no presence detected for 5 minutes it gets sleepy and dims the backlight.
-- Texts shown on the device itself are in Italian (and ASCII-only: the fonts have no accents).
+- Texts shown on the device itself are in Italian or English (ASCII-only: the fonts have no accents). The display language follows the language chosen in the web app (Settings), is stored on the board (`lang` in `/api/config`: `it` or `en`) and applies immediately, no reboot.
 
 ## Web API
 
@@ -152,12 +184,13 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | GET | `/api/diary` | Diary entries |
 | GET | `/api/scan` | Wi-Fi scan |
 | GET / POST | `/api/networks` | List / manage saved Wi-Fi networks |
-| GET / POST | `/api/friends` | Other F1d0 nearby and friends / introduce (`add=<id>`) or forget (`remove=<id>`) |
+| GET / POST | `/api/friends` | Other F1d0 nearby and friends / introduce (`add=<id>`), forget (`remove=<id>`), set the friend's side (`side=<id>:l\|r`), throw the ball (`ball=<id>`) |
+| GET / POST | `/api/notify` | Notification counters / show a notification (`type=mail\|message\|call\|call_end`, optional `from`, `app`, `token`) |
 | GET / POST | `/api/ota` | Update status / upload an image (`application/octet-stream`) or download a release (`tag=vX.Y.Z`) |
 | POST | `/api/mood` | Force a mood |
 | POST | `/api/info` | Show the info screen |
 | POST | `/api/act` | Care actions (pet, play, scenes) |
-| POST | `/api/config` | Display, LED, night window, location, timezone, network |
+| POST | `/api/config` | Display, LED, night window, location, timezone, network, display language (`lang=it\|en`) |
 | POST | `/api/ble` | BLE pairing window |
 | POST | `/api/phone` | Register the requesting phone for Wi-Fi presence |
 
@@ -183,8 +216,12 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 | `firmware/main/web.c`, `web/index.html` | HTTP server and the single-page web app |
 | `firmware/main/weather.c` | Open-Meteo client |
 | `firmware/main/ble_presence.c`, `phone_wifi.c` | Phone presence (BLE, Wi-Fi ARP) |
+| `firmware/main/friends.c`, `ball.c` | Friends beacon, play together, ball game |
+| `firmware/main/notify.c` | Phone notifications queue |
+| `firmware/main/netwatch.c` | Wi-Fi health check |
 | `firmware/main/radar.c` | HLK-LD2410C driver (disabled by default) |
-| `firmware/partitions.csv` | Partition table |
+| `firmware/partitions.csv` | Partition table (8 MB) |
+| `firmware/partitions-4mb.csv`, `firmware/sdkconfig.defaults.4mb` | 4 MB variant: partition table and size-trimming overlay |
 | `docs/` | Wiring diagram, battery notes and images |
 
 ## Roadmap
@@ -192,14 +229,15 @@ Served on port 80. Every `POST` must send the header `X-F1d0: 1` (anti-CSRF: a c
 - [ ] Audio (I2S amplifier + microphone): sounds and voices for the pet
 - [ ] Enable and validate the mmWave radar with the real sensor
 - [ ] Battery power with a level indicator ([design notes](docs/battery.md))
-- [ ] More scenes: a bubble, peeking at the button, a cuckoo when the phone arrives
-- [ ] Friends: play together, a ball passing from one screen to the other
+- [x] More scenes: a bubble, peeking at the button, a cuckoo when the phone arrives
+- [x] Friends: play together, a ball passing from one screen to the other
+- [ ] Android companion app (Bluetooth notifications, QR pairing)
 
 ## Notes and limitations
 
 - **No PSRAM**: LVGL runs with a 64 KB pool. Avoid object rotation/scale transforms (each allocates an ARGB layer from the pool and can exhaust it, hanging the LVGL task); animate position/size instead.
 - The web app is served over **plain HTTP** with no authentication beyond the anti-CSRF header. Keep the device on a trusted network.
-- **2.4 GHz Wi-Fi only.**
+- **2.4 GHz Wi-Fi only.** Wi-Fi power save is off (the boards run on USB): modem sleep lost the link on some routers.
 - **OTA rollback** needs the bootloader of v0.9.0 or later: a board first flashed with an older image still updates over the air, but without rollback until it is flashed once over USB.
 - An OTA upload takes about 40-60 s (the BLE scan is paused meanwhile).
 

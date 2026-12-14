@@ -10,6 +10,7 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "settings.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "ota.h"
@@ -60,6 +61,22 @@ const char *weather_kind_label(weather_kind_t kind)
     case WEATHER_RAIN:   return "pioggia";
     case WEATHER_SNOW:   return "neve";
     case WEATHER_STORM:  return "temporale";
+    default:             return "?";
+    }
+}
+
+const char *weather_kind_display(weather_kind_t kind)
+{
+    if (!lang_is_en()) {
+        return weather_kind_label(kind);
+    }
+    switch (kind) {
+    case WEATHER_CLEAR:  return "clear";
+    case WEATHER_CLOUDY: return "cloudy";
+    case WEATHER_FOG:    return "fog";
+    case WEATHER_RAIN:   return "rain";
+    case WEATHER_SNOW:   return "snow";
+    case WEATHER_STORM:  return "storm";
     default:             return "?";
     }
 }

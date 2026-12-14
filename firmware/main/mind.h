@@ -102,6 +102,9 @@ void mind_get_memories(mind_memories_t *out);
 
 /** Italian adjectives for the personality, e.g. "vivace, affettuoso". */
 void mind_personality_text(char *out, size_t size);
+/** Same as above, in Italian or English (display; the web page and diary stay Italian). */
+void mind_personality_text_lang(char *out, size_t size, bool en);
+const char *mind_stage_name_en(mind_stage_t stage);
 const char *mind_stage_name(mind_stage_t stage);
 
 /** Copy the diary, newest first; returns the number of entries. */
@@ -109,3 +112,6 @@ int mind_diary(mind_diary_entry_t *out, int max);
 
 /** A friend came near (first meeting or after away_s seconds, -1 unknown): needs and diary. */
 void mind_friend(const char *name, bool first, int32_t away_s);
+
+/** Played with a friend (joined its game, it joined ours, or passed the ball): needs and diary. */
+void mind_played_with(const char *name, bool ball);
