@@ -95,19 +95,19 @@ object FakeData {
     )
 
     val lunaDiary = listOf(
-        DiaryEntry(NOW_EPOCH - 600, "Mi hanno fatto le coccole"),
-        DiaryEntry(NOW_EPOCH - 3_600, "Ho preso un moscerino!"),
-        DiaryEntry(NOW_EPOCH - 7_200, "Figaro e' passato a trovarmi"),
+        DiaryEntry(NOW_EPOCH - 600, "Mi hai accarezzato"),
+        DiaryEntry(NOW_EPOCH - 3_600, "Ho inseguito un moscerino"),
+        DiaryEntry(NOW_EPOCH - 7_200, "Ho giocato a palla con Figaro"),
         DiaryEntry(NOW_EPOCH - 30_000, "Traguardo: 200 carezze!"),
-        DiaryEntry(NOW_EPOCH - 50_000, "Pisolino di un'ora"),
-        DiaryEntry(NOW_EPOCH - 86_400, "Sei tornato dopo 13 ore"),
-        DiaryEntry(null, "Sono nata!"),
+        DiaryEntry(NOW_EPOCH - 50_000, "Ero stanco: pisolino"),
+        DiaryEntry(NOW_EPOCH - 86_400, "Sei tornato! (via da 13 h)"),
+        DiaryEntry(null, "Oggi compio 1 giorno!"),
     )
 
     val figaroDiary = listOf(
-        DiaryEntry(NOW_EPOCH - 900, "Abbiamo giocato a palla con Luna"),
-        DiaryEntry(NOW_EPOCH - 20_000, "Traguardo: 3 settimane insieme!"),
-        DiaryEntry(NOW_EPOCH - 40_000, "Puzzetta! Scusate"),
+        DiaryEntry(NOW_EPOCH - 900, "Ho giocato a palla con Luna"),
+        DiaryEntry(NOW_EPOCH - 20_000, "Una settimana insieme!"),
+        DiaryEntry(NOW_EPOCH - 40_000, "Ho fatto una puzzetta"),
     )
 
     fun friendsOf(id: PetId): List<Friend> = when (id) {

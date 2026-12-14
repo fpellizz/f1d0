@@ -1,7 +1,9 @@
 package io.github.fpellizz.f1d0
 
 import android.os.Bundle
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -22,7 +24,11 @@ import io.github.fpellizz.f1d0.ui.theme.F1d0Theme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // the app has a light theme only: dark status / navigation bar icons, also in system dark mode
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         setContent {
             val vm: AppViewModel = hiltViewModel()
             val ui by vm.ui.collectAsStateWithLifecycle()
