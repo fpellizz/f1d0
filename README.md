@@ -25,6 +25,16 @@ A tiny desktop buddy / virtual pet firmware for the **ESP32-C6**. F1d0 is a (pur
 |:---:|:---:|:---:|:---:|
 | <img src="docs/img/web-home.png" width="200"> | <img src="docs/img/web-memories.png" width="200"> | <img src="docs/img/web-settings.png" width="200"> | <img src="docs/img/web-info.png" width="200"> |
 
+## Android app
+
+| Home | Play and cuddles | Moods | Animations |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/img/app-home.png" width="200" alt="App home: the pet, its mood and needs"> | <img src="docs/img/app-play.png" width="200" alt="Play and cuddles"> | <img src="docs/img/app-moods.png" width="200" alt="Moods"> | <img src="docs/img/app-scenes.png" width="200" alt="Animations"> |
+
+| Settings | Memories | Info |
+|:---:|:---:|:---:|
+| <img src="docs/img/app-settings.png" width="200" alt="Settings"> | <img src="docs/img/app-memories.png" width="200" alt="Memories and diary"> | <img src="docs/img/app-info.png" width="200" alt="Info and update"> |
+
 ## Features
 
 - 🎭 **Face and moods**: animated eyes with blinks, glances and eyelids; 9 moods (`idle`, `happy`, `surprised`, `sleepy`, `angry`, `sad`, `wink`, `suspicious`, `love`).
